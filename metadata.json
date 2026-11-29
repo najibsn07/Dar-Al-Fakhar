@@ -1,0 +1,6 @@
+{
+  "name": "Dar Al-Fakhar — Poterie Marocaine Authentique",
+  "description": "Boutique et galerie dynamique dédiée à la poterie marocaine authentique en 9 langues : Fès, Tamegroute, Safi, Marrakech et Rif.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

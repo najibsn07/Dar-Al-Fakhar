@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" />
+    <script>
+      (function () {
+        window.addEventListener(
+          'error',
+          function (event) {
+            var src = event && event.filename ? String(event.filename) : '';
+            var msg = event && event.message ? String(event.message) : '';
+            if (
+              src.indexOf('chrome-extension://') === 0 &&
+              msg.indexOf('Cannot set property fetch') !== -1
+            ) {
+              event.preventDefault();
+              if (typeof event.stopImmediatePropagation === 'function') {
+                event.stopImmediatePropagation();
+              }
+            }
+          },
+          true
+        );
+
+        try {
+          var fetchDesc =
+            Object.getOwnPropertyDescriptor(window, 'fetch') ||
+            (typeof Window !== 'undefined' && Window.prototype
+              ? Object.getOwnPropertyDescriptor(Window.prototype, 'fetch')
+              : undefined);
+          if (fetchDesc && fetchDesc.get && !fetchDesc.set) {
+            var ownDesc = Object.getOwnPropertyDescriptor(window, 'fetch');
+            if (!ownDesc || ownDesc.configurable) {
+              var originalGetter = fetchDesc.get;
+              Object.defineProperty(window, 'fetch', {
+                configurable: true,
+                enumerable: true,
+                get: function () {
+                  return originalGetter.call(window);
+                },
+                set: function () {},
+              });
+            }
+          }
+        } catch (_err) {
+          // Ignore if environment forbids redefining window.fetch
+        }
+      })();
+    </script>
+    <title>Dar Al-Fakhar — Poterie Marocaine Authentique</title>
+    <meta
+      name="description"
+      content="Galerie et boutique dédiée à la poterie marocaine authentique : céramiques de Fès, bols émeraude de Tamegroute, plats de Safi et terres cuites artisanales."
+    />
+    <meta property="og:title" content="Dar Al-Fakhar — Poterie Marocaine Authentique" />
+    <meta
+      property="og:description"
+      content="Découvrez une sélection raffinée de poteries marocaines façonnées à la main, présentées dans une galerie dynamique multilingue."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600;6..96,700&family=Cairo:wght@400;500;600;700&family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#FAF8F4] text-[#1A1917] antialiased selection:bg-[#163B70] selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

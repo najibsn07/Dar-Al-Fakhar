@@ -1,0 +1,623 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { ArrowRight, CheckCircle2, Mail } from 'lucide-react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { AppointmentSection } from './components/AppointmentSection';
+import { CartDrawer } from './components/CartDrawer';
+import { DynamicGallery } from './components/DynamicGallery';
+import { EditorPanel } from './components/EditorPanel';
+import { Header } from './components/Header';
+import { PieceModal } from './components/PieceModal';
+import { ResilientImage } from './components/ResilientImage';
+import { SocialLinks } from './components/SocialLinks';
+import { HERO_IMAGE, POTTERY_COLLECTION } from './data/pottery';
+import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
+import {
+  CartItem,
+  GalleryViewMode,
+  LanguageCode,
+  PotteryPiece,
+  SiteConfig,
+} from './types/pottery';
+
+const STORAGE_LANG_KEY = 'dar_al_fakhar_lang';
+const STORAGE_CART_KEY = 'dar_al_fakhar_cart';
+const STORAGE_CONFIG_KEY = 'dar_al_fakhar_site_config_v3';
+const STORAGE_PIECES_KEY = 'dar_al_fakhar_pieces_v1';
+const STORAGE_NEWSLETTER_KEY = 'dar_al_fakhar_newsletter_v1';
+
+const DEFAULT_LOGO_URL = '/src/assets/images/dar_al_fakhar_logo_1795815171473.jpg';
+
+const DEFAULT_SITE_CONFIG: SiteConfig = {
+  brandName: 'Dar Al-Fakhar',
+  logoUrl: DEFAULT_LOGO_URL,
+  heroImageUrl: HERO_IMAGE,
+  brandColor: '#B5482A',
+  primaryColor: '#163B70',
+  accentColor: '#1D5C42',
+  canvasColor: '#FAF8F4',
+  brandFont: 'Cinzel',
+  brandBold: true,
+  workingHours: 'Monday – Saturday · 09:30 AM to 06:30 PM (Morocco GMT)',
+  phoneDisplay: '+212 610 15 44 13',
+  whatsappDigits: '00212610154413',
+  locationLine: 'Casablanca / Rabat / Fès, Morocco',
+  heroKickerOverride: '',
+  heroTitleOverride: '',
+  heroSubtitleOverride: '',
+  footerTaglineOverride: '',
+  footerAddressOverride: '',
+  priceOverrides: {},
+  isPublished: false,
+};
+
+function detectEditorHost(): boolean {
+  if (typeof window === 'undefined') return true;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    import.meta.env.DEV ||
+    host.includes('ais-dev-') ||
+    host === 'localhost' ||
+    host === '127.0.0.1'
+  );
+}
+
+function getInitialLanguage(): LanguageCode {
+  try {
+    const saved = localStorage.getItem(STORAGE_LANG_KEY) as LanguageCode | null;
+    if (saved && saved in TRANSLATIONS) return saved;
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'fr';
+}
+
+function getInitialCart(): CartItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_CART_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return [];
+}
+
+function getInitialSiteConfig(): SiteConfig {
+  try {
+    const raw = localStorage.getItem(STORAGE_CONFIG_KEY) ?? localStorage.getItem('dar_al_fakhar_site_config_v2');
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<SiteConfig>;
+      return {
+        ...DEFAULT_SITE_CONFIG,
+        ...parsed,
+        primaryColor: parsed.primaryColor || DEFAULT_SITE_CONFIG.primaryColor,
+        accentColor: parsed.accentColor || DEFAULT_SITE_CONFIG.accentColor,
+        canvasColor: parsed.canvasColor || DEFAULT_SITE_CONFIG.canvasColor,
+      };
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return DEFAULT_SITE_CONFIG;
+}
+
+function getInitialPieces(): PotteryPiece[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_PIECES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return POTTERY_COLLECTION;
+}
+
+export default function App() {
+  const [language, setLanguage] = useState<LanguageCode>(getInitialLanguage);
+  const [cart, setCart] = useState<CartItem[]>(getInitialCart);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<GalleryViewMode>('spotlight');
+  const [inspectedPiece, setInspectedPiece] = useState<PotteryPiece | null>(null);
+  const [siteConfig, setSiteConfig] = useState<SiteConfig>(getInitialSiteConfig);
+  const [pieces, setPieces] = useState<PotteryPiece[]>(getInitialPieces);
+
+  const [isEditorHost] = useState<boolean>(detectEditorHost);
+  const [publishedUnlocked, setPublishedUnlocked] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('edit') === '1';
+  });
+
+  // Footer newsletter state
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
+
+  const t = TRANSLATIONS[language];
+  const langMeta = LANGUAGES.find((l) => l.code === language) ?? LANGUAGES[0];
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = langMeta.dir;
+    try {
+      localStorage.setItem(STORAGE_LANG_KEY, language);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [language, langMeta.dir]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--theme-primary', siteConfig.primaryColor || '#163B70');
+    root.style.setProperty('--theme-accent', siteConfig.accentColor || '#1D5C42');
+    root.style.setProperty('--theme-canvas', siteConfig.canvasColor || '#FAF8F4');
+    root.style.backgroundColor = siteConfig.canvasColor || '#FAF8F4';
+  }, [siteConfig.primaryColor, siteConfig.accentColor, siteConfig.canvasColor]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_CART_KEY, JSON.stringify(cart));
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [cart]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(siteConfig));
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [siteConfig]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PIECES_KEY, JSON.stringify(pieces));
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [pieces]);
+
+  // Owner shortcut Ctrl+Shift+E to unlock/lock editor on a published domain
+  useEffect(() => {
+    function handleShortcut(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        setPublishedUnlocked((prev) => !prev);
+      }
+    }
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
+
+  const activeInspectedPiece = useMemo(() => {
+    if (!inspectedPiece) return null;
+    return pieces.find((p) => p.id === inspectedPiece.id) ?? null;
+  }, [inspectedPiece, pieces]);
+
+  const handleAddToCart = (pieceId: string, variantId: string, quantity = 1) => {
+    setCart((prev) => {
+      const existing = prev.find(
+        (item) => item.pieceId === pieceId && item.variantId === variantId
+      );
+      if (existing) {
+        return prev.map((item) =>
+          item.pieceId === pieceId && item.variantId === variantId
+            ? { ...item, quantity: item.quantity + quantity }
+            : item
+        );
+      }
+      return [...prev, { pieceId, variantId, quantity }];
+    });
+  };
+
+  const handleUpdateQty = (pieceId: string, variantId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.pieceId === pieceId && item.variantId === variantId
+            ? { ...item, quantity: item.quantity + delta }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  };
+
+  const handleRemoveItem = (pieceId: string, variantId: string) => {
+    setCart((prev) =>
+      prev.filter((item) => !(item.pieceId === pieceId && item.variantId === variantId))
+    );
+  };
+
+  const handleNewsletterSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const cleaned = newsletterEmail.trim();
+    if (!cleaned) return;
+    try {
+      const raw = localStorage.getItem(STORAGE_NEWSLETTER_KEY);
+      const list = raw ? (JSON.parse(raw) as string[]) : [];
+      if (Array.isArray(list) && !list.includes(cleaned)) {
+        localStorage.setItem(STORAGE_NEWSLETTER_KEY, JSON.stringify([...list, cleaned]));
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    setNewsletterEmail('');
+    setNewsletterSubscribed(true);
+    window.setTimeout(() => setNewsletterSubscribed(false), 5000);
+  };
+
+  const totalBagCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const heroKicker = siteConfig.heroKickerOverride.trim() || t.hero.kicker;
+  const heroHeadline = siteConfig.heroTitleOverride.trim() || t.hero.title;
+  const heroSubtitle = siteConfig.heroSubtitleOverride.trim() || t.hero.subtitle;
+  const footerTagline = siteConfig.footerTaglineOverride.trim() || t.footer.tagline;
+  const footerAddress = siteConfig.footerAddressOverride.trim() || t.footer.atelierAddress;
+
+  return (
+    <div
+      id="top"
+      className="min-h-screen flex flex-col bg-[var(--theme-canvas)] text-[#1A1917]"
+    >
+      <Header
+        t={t}
+        language={language}
+        onLanguageChange={setLanguage}
+        cartCount={totalBagCount}
+        onOpenCart={() => setCartOpen(true)}
+        onSelectGalleryView={() => setViewMode('spotlight')}
+        brandName={siteConfig.brandName}
+        logoUrl={siteConfig.logoUrl}
+        brandColor={siteConfig.brandColor}
+        brandFont={siteConfig.brandFont}
+        brandBold={siteConfig.brandBold}
+      />
+
+      <main className="flex-1">
+        {/* SECTION 1: EDITORIAL HERO */}
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-8 pt-10 pb-14 lg:pt-14 lg:pb-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+            {/* Left Copy Column */}
+            <div className="lg:col-span-5 flex flex-col justify-between gap-8 py-2">
+              <div>
+                <p className="text-xs font-medium text-[var(--theme-primary)] tracking-wide">
+                  {heroKicker}
+                </p>
+
+                <h1 className="mt-4 font-display text-4xl sm:text-5xl font-semibold tracking-tight text-[#1A1917] leading-[1.12] [text-wrap:balance]">
+                  {heroHeadline}
+                </h1>
+
+                <p className="mt-5 text-base text-[#5C5852] leading-relaxed max-w-xl">
+                  {heroSubtitle}
+                </p>
+
+                <div className="mt-8 flex flex-wrap items-center gap-4">
+                  <a
+                    href="#gallery"
+                    onClick={() => setViewMode('spotlight')}
+                    className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-[var(--theme-primary)] hover:opacity-90 rounded-lg transition-opacity duration-150 whitespace-nowrap min-h-[46px]"
+                  >
+                    <span>{t.hero.primaryCta}</span>
+                    <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+                  </a>
+
+                  <a
+                    href="#gallery"
+                    onClick={() => setViewMode('grid')}
+                    className="inline-flex items-center px-5 py-3.5 text-sm font-medium text-[#1A1917] bg-white border border-[#E4DFD5] hover:border-[var(--theme-primary)] rounded-lg transition-colors duration-150 whitespace-nowrap min-h-[46px]"
+                  >
+                    {t.hero.secondaryCta}
+                  </a>
+                </div>
+              </div>
+
+              {/* Clean 9-Language Quick Ribbon */}
+              <div className="pt-6 border-t border-[#E4DFD5]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {LANGUAGES.map((lang) => {
+                    const active = lang.code === language;
+                    return (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        onClick={() => setLanguage(lang.code)}
+                        className={`px-2.5 py-1.5 text-xs rounded-md transition-colors duration-150 whitespace-nowrap ${
+                          active
+                            ? 'bg-[var(--theme-primary)] text-white font-semibold'
+                            : 'text-[#5C5852] hover:text-[#1A1917] hover:bg-[#F2EFE9]'
+                        }`}
+                      >
+                        {lang.nativeName}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Dominant Visual Anchor */}
+            <div className="lg:col-span-7">
+              <div className="relative h-full min-h-[300px] lg:min-h-[460px] rounded-xl overflow-hidden border border-[#E4DFD5] bg-[#F2EFE9]">
+                <ResilientImage
+                  src={siteConfig.heroImageUrl}
+                  alt={heroHeadline}
+                  accentHex={siteConfig.brandColor}
+                  fallbackTitle={siteConfig.brandName}
+                  className="w-full h-full lg:h-full object-cover"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Full-width 3-column Provenance Strip below Hero Split */}
+          <div className="mt-10 pt-6 border-t border-[#E4DFD5] grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-[#5C5852]">
+            <div className="flex items-center gap-3">
+              <span
+                className="w-2.5 h-2.5 rounded-xs bg-[var(--theme-primary)] shrink-0"
+                aria-hidden="true"
+              />
+              <span className="font-medium text-[#1A1917]">{t.hero.captionRegion}</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span
+                className="w-2.5 h-2.5 rounded-xs bg-[var(--theme-accent)] shrink-0"
+                aria-hidden="true"
+              />
+              <span className="font-medium text-[#1A1917]">{t.hero.captionCraft}</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#B5482A] shrink-0" aria-hidden="true" />
+              <span className="font-medium text-[#1A1917]">{t.hero.captionShipping}</span>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 2: DYNAMIC GALLERY & STOREFRONT */}
+        <DynamicGallery
+          t={t}
+          language={language}
+          pieces={pieces}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          onAddToCart={(pieceId, variantId) => handleAddToCart(pieceId, variantId, 1)}
+          onInspectPiece={(piece) => setInspectedPiece(piece)}
+        />
+
+        {/* SECTION 3: REGIONAL ORIGINS & CRAFTSMANSHIP */}
+        <section id="origins" className="py-16 lg:py-20 border-t border-[#E4DFD5] bg-white">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-8">
+            <div className="max-w-2xl mb-12">
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#1A1917] [text-wrap:balance]">
+                {t.origins.sectionTitle}
+              </h2>
+              <p className="mt-2.5 text-base text-[#5C5852] leading-relaxed">
+                {t.origins.sectionSubtitle}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
+              {t.origins.cards.map((card, index) => {
+                const regionAccents = [
+                  siteConfig.primaryColor,
+                  siteConfig.accentColor,
+                  siteConfig.brandColor,
+                ];
+                const accent = regionAccents[index % regionAccents.length];
+                return (
+                  <div
+                    key={card.region}
+                    className="p-6 bg-[var(--theme-canvas)] border border-[#E4DFD5] rounded-xl flex flex-col justify-between gap-5"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-xs font-semibold" style={{ color: accent }}>
+                          {card.region}
+                        </span>
+                        <span className="text-xs text-[#5C5852] tabular-nums">
+                          0{index + 1}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-3 font-display text-2xl font-semibold text-[#1A1917]">
+                        {card.title}
+                      </h3>
+
+                      <p className="mt-2.5 text-sm text-[#5C5852] leading-relaxed">
+                        {card.description}
+                      </p>
+                    </div>
+
+                    <p className="pt-4 border-t border-[#E4DFD5] text-xs font-medium text-[#1A1917]">
+                      {card.signature}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Atelier Craftsmanship Strip */}
+            <div
+              id="atelier"
+              className="mt-14 pt-12 border-t border-[#E4DFD5] grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+            >
+              <div className="lg:col-span-5">
+                <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#1A1917] [text-wrap:balance]">
+                  {t.atelier.title}
+                </h3>
+                <p className="mt-3 text-sm text-[#5C5852] leading-relaxed">{t.atelier.body}</p>
+              </div>
+
+              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-6">
+                {t.atelier.points.map((pt) => (
+                  <div key={pt.label} className="space-y-1.5">
+                    <h4 className="text-sm font-semibold text-[#1A1917]">{pt.label}</h4>
+                    <p className="text-xs text-[#5C5852] leading-relaxed">{pt.detail}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 4: BOOK AN APPOINTMENT & DIRECT WHATSAPP/PHONE CONSULTATION */}
+        <AppointmentSection t={t} siteConfig={siteConfig} />
+      </main>
+
+      {/* FOOTER */}
+      <footer className="border-t border-[#E4DFD5] bg-[#F2EFE9] py-12">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-8 flex flex-col gap-8">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="flex items-center gap-3.5">
+              <img
+                src={siteConfig.logoUrl}
+                alt={siteConfig.brandName}
+                className="w-11 h-11 rounded-lg object-cover border border-[#E4DFD5] bg-white shrink-0"
+              />
+              <div>
+                <span
+                  className={`text-2xl tracking-wide ${
+                    siteConfig.brandBold ? 'font-bold' : 'font-semibold'
+                  }`}
+                  style={{
+                    color: siteConfig.brandColor,
+                    fontFamily: `"${siteConfig.brandFont}", Georgia, serif`,
+                  }}
+                >
+                  {siteConfig.brandName}
+                </span>
+                <p className="mt-0.5 text-xs text-[#5C5852]">{footerTagline}</p>
+              </div>
+            </div>
+
+            {/* Social Media Icons + WhatsApp & Call */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <span className="text-xs font-medium text-[#5C5852]">
+                {t.footer.followUs}:
+              </span>
+              <SocialLinks
+                whatsappDigits={siteConfig.whatsappDigits}
+                phoneDisplay={siteConfig.phoneDisplay}
+              />
+            </div>
+          </div>
+
+          {/* Newsletter Subscription Section */}
+          <div className="pt-6 border-t border-[#E4DFD5] grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-6">
+              <h3 className="font-display text-xl font-semibold text-[#1A1917]">
+                {t.footer.newsletterTitle}
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm text-[#5C5852]">
+                {t.footer.newsletterSubtitle}
+              </p>
+            </div>
+
+            <div className="lg:col-span-6">
+              <form
+                onSubmit={handleNewsletterSubmit}
+                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+              >
+                <div className="relative flex-1">
+                  <Mail
+                    className="w-4 h-4 text-[#5C5852] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="email"
+                    required
+                    value={newsletterEmail}
+                    onChange={(e) => setNewsletterEmail(e.target.value)}
+                    placeholder={t.footer.newsletterPlaceholder}
+                    aria-label={t.footer.newsletterPlaceholder}
+                    className="w-full ps-10 pe-3.5 py-2.5 text-sm bg-white border border-[#E4DFD5] rounded-lg text-[#1A1917] placeholder:text-[#5C5852]/70 focus:outline-none focus:border-[var(--theme-primary)] min-h-[44px]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 text-sm font-semibold text-white rounded-lg transition-opacity hover:opacity-90 whitespace-nowrap min-h-[44px]"
+                  style={{ backgroundColor: siteConfig.primaryColor }}
+                >
+                  {t.footer.newsletterButton}
+                </button>
+              </form>
+
+              {newsletterSubscribed && (
+                <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--theme-accent)]">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t.footer.newsletterSuccess}</span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-[#E4DFD5]/70">
+            <span className="text-xs text-[#5C5852] me-1">{t.footer.languagesLabel}:</span>
+            {LANGUAGES.map((lang) => (
+              <button
+                key={lang.code}
+                type="button"
+                onClick={() => setLanguage(lang.code)}
+                className={`px-2.5 py-1 text-xs rounded-md transition-colors ${
+                  lang.code === language
+                    ? 'bg-[var(--theme-primary)] text-white font-semibold'
+                    : 'bg-white border border-[#E4DFD5] text-[#1A1917] hover:border-[var(--theme-primary)]'
+                }`}
+              >
+                {lang.nativeName}
+              </button>
+            ))}
+          </div>
+
+          <div className="pt-6 border-t border-[#E4DFD5] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#5C5852]">
+            <span>
+              {footerAddress} · {siteConfig.workingHours}
+            </span>
+            <span>{t.footer.guarantee}</span>
+            <span>{t.footer.copyright}</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* Modals & Drawers */}
+      <PieceModal
+        piece={activeInspectedPiece}
+        t={t}
+        language={language}
+        onClose={() => setInspectedPiece(null)}
+        onAddToCart={handleAddToCart}
+      />
+
+      <CartDrawer
+        isOpen={cartOpen}
+        onClose={() => setCartOpen(false)}
+        t={t}
+        language={language}
+        items={cart}
+        pieces={pieces}
+        onUpdateQty={handleUpdateQty}
+        onRemoveItem={handleRemoveItem}
+        onClearCart={() => setCart([])}
+      />
+
+      {/* Mode Édition Studio: Always shown on editor host, hidden on published website */}
+      <EditorPanel
+        siteConfig={siteConfig}
+        defaultConfig={DEFAULT_SITE_CONFIG}
+        onUpdateConfig={setSiteConfig}
+        pieces={pieces}
+        onUpdatePieces={setPieces}
+        onResetPieces={() => setPieces(POTTERY_COLLECTION)}
+        language={language}
+        isEditorHost={isEditorHost}
+        publishedUnlocked={publishedUnlocked}
+      />
+    </div>
+  );
+}
