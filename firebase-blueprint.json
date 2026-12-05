@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Moroccan artisanal pottery product with localized metadata and color/glaze variations.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": {
+          "type": "string",
+          "enum": ["fez", "tamegroute", "safi", "terracotta", "tableware"]
+        },
+        "image": { "type": "string", "maxLength": 350000 },
+        "accentHex": { "type": "string", "maxLength": 20 },
+        "originCity": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "clayType": { "type": "object" },
+        "technique": { "type": "object" },
+        "motifName": { "type": "object" },
+        "title": { "type": "object" },
+        "subtitle": { "type": "object" },
+        "description": { "type": "object" },
+        "craftStory": { "type": "object" },
+        "editionNote": { "type": "object" },
+        "inStock": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "variants": {
+          "type": "array",
+          "description": "Color/glaze variations with dedicated image, priceEur, swatchHex, dimensions, and stock."
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug",
+        "category",
+        "image",
+        "accentHex",
+        "originCity",
+        "title",
+        "subtitle",
+        "description",
+        "inStock",
+        "isPublished",
+        "sortOrder",
+        "variants",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BankSettings": {
+      "title": "BankSettings",
+      "description": "Administrator-configured bank transfer details and accepted currencies for checkout display.",
+      "type": "object",
+      "properties": {
+        "bankName": { "type": "string", "maxLength": 140 },
+        "accountHolderName": { "type": "string", "maxLength": 140 },
+        "accountNumber": { "type": "string", "maxLength": 80 },
+        "rib": { "type": "string", "maxLength": 80 },
+        "iban": { "type": "string", "maxLength": 80 },
+        "swiftBic": { "type": "string", "maxLength": 40 },
+        "bankAddress": { "type": "string", "maxLength": 240 },
+        "acceptedCurrencies": {
+          "type": "array",
+          "description": "List of accepted currency codes (MAD, EUR, USD, GBP)."
+        },
+        "paypalLink": { "type": "string", "maxLength": 300 },
+        "paypalEmail": { "type": "string", "maxLength": 160 },
+        "cardPaymentLink": { "type": "string", "maxLength": 300 },
+        "cardProviderName": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 140 }
+      },
+      "required": ["bankName", "accountHolderName", "acceptedCurrencies", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order record with payment method, bank transfer proof, and verification status.",
+      "type": "object",
+      "properties": {
+        "orderRef": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9\\-]+$" },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["paypal", "card", "bank_transfer"]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Awaiting Payment",
+            "Awaiting Bank Transfer Verification",
+            "Payment Confirmed",
+            "Payment Rejected",
+            "Order Processing",
+            "Shipped",
+            "Completed",
+            "Cancelled"
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["EUR", "MAD", "USD", "GBP"]
+        },
+        "subtotalEur": { "type": "number" },
+        "shippingEur": { "type": "number" },
+        "totalEur": { "type": "number" },
+        "amountToTransfer": { "type": "number" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "customerPhone": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "shippingAddress": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "cityCountry": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "paymentReference": { "type": "string", "maxLength": 140 },
+        "receiptFileName": { "type": "string", "maxLength": 140 },
+        "receiptDataUrl": { "type": "string", "maxLength": 650000 },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "items": {
+          "type": "array",
+          "description": "Ordered pottery items including selected color variation (bounded to 50 line items)."
+        },
+        "language": { "type": "string", "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderRef",
+        "paymentMethod",
+        "status",
+        "currency",
+        "subtotalEur",
+        "shippingEur",
+        "totalEur",
+        "amountToTransfer",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "shippingAddress",
+        "cityCountry",
+        "items",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderAuditLog": {
+      "title": "OrderAuditLog",
+      "description": "Immutable audit log entry tracking payment verification and order status changes.",
+      "type": "object",
+      "properties": {
+        "previousStatus": { "type": "string", "maxLength": 64 },
+        "newStatus": { "type": "string", "maxLength": 64 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "note": { "type": "string", "maxLength": 300 },
+        "emailSent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["previousStatus", "newStatus", "actorEmail", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator registry document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Public storefront configuration including editable footer social media links.",
+      "type": "object",
+      "properties": {
+        "socialLinks": {
+          "type": "array",
+          "description": "Bounded list (<= 20) of footer social media link objects."
+        },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["socialLinks", "updatedAt", "updatedBy"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "E-commerce product catalog with color variations, images, pricing, and stock."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/BankSettings" },
+      "description": "Store bank transfer configuration (document id: bankConfig)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer purchase orders and private payment proof documents."
+    },
+    "/orders/{orderId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/OrderAuditLog" },
+      "description": "Append-only audit trail for payment status changes."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized administrator accounts."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Public storefront social media links configuration (document id: public)."
+    }
+  }
+}

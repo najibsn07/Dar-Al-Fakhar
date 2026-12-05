@@ -2,13 +2,13 @@ export type LanguageCode = 'fr' | 'ar' | 'en' | 'es' | 'it' | 'pt' | 'de' | 'ru'
 
 export type PotteryCategory =
   | 'all'
-  | 'fez'
-  | 'tamegroute'
   | 'safi'
   | 'terracotta'
   | 'tableware';
 
 export type GalleryViewMode = 'spotlight' | 'grid';
+
+export type StorePage = 'home' | 'shop' | 'product';
 
 export type SortOrder = 'featured' | 'price-asc' | 'price-desc';
 
@@ -34,9 +34,12 @@ export interface LocalizedText {
 export interface PotteryVariant {
   id: string;
   label: LocalizedText;
+  colorName?: string;
   dimensions: string;
   priceEur: number;
   swatchHex: string;
+  image?: string;
+  stock: number;
 }
 
 export interface PotteryPiece {
@@ -54,8 +57,12 @@ export interface PotteryPiece {
   description: LocalizedText;
   craftStory: LocalizedText;
   inStock: boolean;
+  isPublished?: boolean;
+  sortOrder?: number;
   editionNote: LocalizedText;
   variants: PotteryVariant[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface CartItem {
@@ -70,6 +77,27 @@ export type BrandFontStyle =
   | 'Cormorant Garamond'
   | 'Bodoni Moda'
   | 'Plus Jakarta Sans';
+
+export type SocialPlatform =
+  | 'facebook'
+  | 'instagram'
+  | 'pinterest'
+  | 'tiktok'
+  | 'youtube'
+  | 'x'
+  | 'linkedin'
+  | 'bluesky'
+  | 'blog'
+  | 'gumroad'
+  | 'website';
+
+export interface SocialLinkItem {
+  id: string;
+  platform: SocialPlatform;
+  label: string;
+  url: string;
+  enabled: boolean;
+}
 
 export interface SiteConfig {
   brandName: string;
@@ -90,6 +118,7 @@ export interface SiteConfig {
   heroSubtitleOverride: string;
   footerTaglineOverride: string;
   footerAddressOverride: string;
+  socialLinks?: SocialLinkItem[];
   priceOverrides: Record<string, number>;
   isPublished: boolean;
 }
@@ -105,4 +134,82 @@ export interface AppointmentBooking {
   channel: string;
   notes: string;
   createdAt: string;
+}
+
+export type PaymentMethod = 'paypal' | 'card' | 'bank_transfer';
+
+export type TransferCurrency = 'EUR' | 'MAD' | 'USD' | 'GBP';
+
+export type OrderStatus =
+  | 'Awaiting Payment'
+  | 'Awaiting Bank Transfer Verification'
+  | 'Payment Confirmed'
+  | 'Payment Rejected'
+  | 'Order Processing'
+  | 'Shipped'
+  | 'Completed'
+  | 'Cancelled';
+
+export interface BankSettings {
+  bankName: string;
+  accountHolderName: string;
+  accountNumber: string;
+  rib: string;
+  iban: string;
+  swiftBic: string;
+  bankAddress: string;
+  acceptedCurrencies: TransferCurrency[];
+  paypalLink?: string;
+  paypalEmail?: string;
+  cardPaymentLink?: string;
+  cardProviderName?: string;
+  updatedAt?: unknown;
+  updatedBy?: string;
+}
+
+export interface OrderLineItem {
+  pieceId: string;
+  variantId: string;
+  title: string;
+  variantLabel: string;
+  colorName?: string;
+  swatchHex?: string;
+  image?: string;
+  unitPriceEur: number;
+  quantity: number;
+}
+
+export interface OrderRecord {
+  id: string;
+  orderRef: string;
+  paymentMethod: PaymentMethod;
+  status: OrderStatus;
+  currency: TransferCurrency;
+  subtotalEur: number;
+  shippingEur: number;
+  totalEur: number;
+  amountToTransfer: number;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  shippingAddress: string;
+  cityCountry: string;
+  paymentReference: string;
+  receiptFileName: string;
+  receiptDataUrl: string;
+  rejectionReason: string;
+  items: OrderLineItem[];
+  language: LanguageCode;
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+export interface OrderAuditLog {
+  id: string;
+  previousStatus: OrderStatus;
+  newStatus: OrderStatus;
+  actorEmail: string;
+  note: string;
+  emailSent: boolean;
+  createdAt: unknown;
 }

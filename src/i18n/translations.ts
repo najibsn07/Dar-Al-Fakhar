@@ -34,8 +34,6 @@ export interface UIStrings {
   };
   filters: {
     all: string;
-    fez: string;
-    tamegroute: string;
     safi: string;
     terracotta: string;
     tableware: string;
@@ -143,13 +141,67 @@ export interface UIStrings {
     address: string;
     cityCountry: string;
     paymentMethod: string;
-    paymentCard: string;
-    paymentCod: string;
+    paypalTitle: string;
+    paypalDesc: string;
+    cardTitle: string;
+    cardDesc: string;
+    bankTitle: string;
+    bankDesc: string;
+    bankNameLabel: string;
+    accountHolderLabel: string;
+    accountNumberLabel: string;
+    ribLabel: string;
+    ibanLabel: string;
+    swiftLabel: string;
+    bankAddressLabel: string;
+    acceptedCurrenciesLabel: string;
+    bankNotConfigured: string;
+    selectTransferCurrency: string;
+    amountToTransferLabel: string;
+    beneficiaryLabel: string;
+    transferInstructions: string;
+    copyBankDetails: string;
+    copiedBankDetails: string;
+    intlTransferTitle: string;
+    intlTransferDesc: string;
+    paymentRefLabel: string;
+    paymentRefPlaceholder: string;
+    uploadReceiptLabel: string;
+    uploadReceiptHint: string;
+    receiptAttached: string;
+    removeReceipt: string;
+    completedTransferBtn: string;
+    saveAwaitingPaymentBtn: string;
+    securityNote: string;
     placeOrder: string;
     orderConfirmedTitle: string;
     orderConfirmedSubtitle: string;
+    awaitingVerificationTitle: string;
+    awaitingVerificationSubtitle: string;
+    awaitingPaymentTitle: string;
+    awaitingPaymentSubtitle: string;
     orderRefLabel: string;
+    orderStatusLabel: string;
     continueShopping: string;
+    paypalPayNowBtn: string;
+    paypalEmailLabel: string;
+    paypalInstructions: string;
+    paypalUnconfigured: string;
+    cardPayNowBtn: string;
+    cardInstructions: string;
+    cardUnconfigured: string;
+    txRefLabel: string;
+    txRefPlaceholder: string;
+    statusLabels: {
+      'Awaiting Payment': string;
+      'Awaiting Bank Transfer Verification': string;
+      'Payment Confirmed': string;
+      'Payment Rejected': string;
+      'Order Processing': string;
+      Shipped: string;
+      Completed: string;
+      Cancelled: string;
+    };
   };
   footer: {
     tagline: string;
@@ -178,22 +230,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       language: 'Langue',
     },
     hero: {
-      kicker: 'Poterie Marocaine Authentique · Fès · Tamegroute · Safi',
+      kicker: 'Poterie Marocaine Authentique · Safi · Marrakech',
       title: 'La terre façonnée à la main, sublimée par des émaux séculaires.',
       subtitle:
         'Chaque pièce est tournée, gravée et cuite au Maroc par des maîtres artisans. Explorez notre galerie dynamique pour observer la richesse des glaçures et des motifs traditionnels.',
       primaryCta: 'Explorer la galerie',
       secondaryCta: 'Voir toutes les pièces',
-      captionRegion: '5 régions potières historiques',
+      captionRegion: 'Ateliers de Safi (Bab Chaaba) & Marrakech',
       captionCraft: 'Argile naturelle et pigments minéraux',
       captionShipping: 'Emballage sur mesure assuré',
     },
     filters: {
       all: 'Toutes les pièces',
-      fez: 'Bleu de Fès',
-      tamegroute: 'Émeraude Tamegroute',
-      safi: 'Polychrome Safi',
-      terracotta: 'Terre cuite & Rif',
+      safi: 'Céramique de Safi',
+      terracotta: 'Terre cuite · Marrakech',
       tableware: 'Art de la table',
       searchPlaceholder: 'Rechercher un motif, une ville, un vase...',
       sortFeatured: 'Sélection curatée',
@@ -228,28 +278,21 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
     origins: {
       sectionTitle: 'Terroirs & Signatures Céramiques',
       sectionSubtitle:
-        'Du bleu de cobalt royal aux coulées émeraude du désert, chaque région marocaine possède une argile et un feu uniques.',
+        'De la Colline des Potiers de Safi aux ateliers de terre cuite de Marrakech, chaque création perpétue un savoir-faire millénaire.',
       cards: [
         {
-          region: 'Fès & Meknès',
-          title: 'Cobalt & Arabesques',
+          region: 'Safi · Bab Chaaba',
+          title: 'Émaux de Cobalt & Étoiles Polychromes',
           description:
-            'Argile grise alluviale émaillée à l’étain blanc et peinte à main levée au pinceau fin avec de l’oxyde de cobalt pur.',
-          signature: 'Finition brillante · Double cuisson',
+            'Argile calcaire atlantique façonnée sur la Colline des Potiers, ornée d’étoiles octogonales, de bleu de cobalt profond et de glaçures émeraude.',
+          signature: 'Double cuisson · Peinture à main levée',
         },
         {
-          region: 'Tamegroute · Vallée du Drâa',
-          title: 'Émail Émeraude au Feu de Bois',
+          region: 'Marrakech',
+          title: 'Terre Cuite Sculptée & Arts de la Table',
           description:
-            'Glaçure ancestrale mêlant silice, oxyde de cuivre et farine d’orge, produisant des coulures vert profond impossibles à reproduire à l’identique.',
-          signature: 'Pièces uniques · Fours traditionnels',
-        },
-        {
-          region: 'Safi, Marrakech & Montagnes du Rif',
-          title: 'Étoiles Polychromes & Terre Brute',
-          description:
-            'Des géométries octogonales safran et turquoise de Safi aux pichets berbères modelés sans tour et peints au manganèse.',
-          signature: 'Pigments naturels · Gravure manuelle',
+            'Terre rouge ocre modelée et gravée à la main, sublimée par des chevrons géométriques et des émaux culinaires sans plomb.',
+          signature: 'Pigments minéraux · Finition artisanale',
         },
       ],
     },
@@ -296,7 +339,7 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       phonePlaceholder: '+212 600 00 00 00',
       serviceLabel: 'Objet de la demande',
       services: [
-        'Commande sur mesure (Fès / Tamegroute / Safi)',
+        'Commande sur mesure (Safi / Marrakech)',
         'Visite privée de l’atelier & sélection',
         'Partenariat restaurant, riad & hôtellerie',
         'Expédition internationale & emballage export',
@@ -327,32 +370,95 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       checkoutCta: 'Finaliser la commande',
       remove: 'Retirer',
       backToBag: 'Retour au panier',
-      checkoutTitle: 'Coordonnées de livraison',
+      checkoutTitle: 'Coordonnées & Règlement',
       fullName: 'Nom complet',
       email: 'Adresse e-mail',
       phone: 'Téléphone',
       address: 'Adresse postale',
       cityCountry: 'Ville & Pays',
-      paymentMethod: 'Mode de règlement',
-      paymentCard: 'Carte bancaire sécurisée',
-      paymentCod: 'Paiement à la livraison',
+      paymentMethod: 'Mode de paiement',
+      paypalTitle: 'PayPal',
+      paypalDesc: 'Payer en ligne en toute sécurité',
+      cardTitle: 'Carte bancaire / Débit',
+      cardDesc: 'Visa, Mastercard et cartes acceptées',
+      bankTitle: 'Virement Bancaire Direct',
+      bankDesc: 'Régler directement sur notre compte bancaire',
+      bankNameLabel: 'Nom de la banque',
+      accountHolderLabel: 'Titulaire du compte',
+      accountNumberLabel: 'Numéro de compte',
+      ribLabel: 'RIB (Maroc)',
+      ibanLabel: 'IBAN (international)',
+      swiftLabel: 'Code SWIFT / BIC',
+      bankAddressLabel: 'Adresse de la banque',
+      acceptedCurrenciesLabel: 'Devises acceptées',
+      bankNotConfigured:
+        'Les coordonnées bancaires n’ont pas encore été configurées par l’administrateur.',
+      selectTransferCurrency: 'Devise du virement',
+      amountToTransferLabel: 'Montant exact à virer',
+      beneficiaryLabel: 'Bénéficiaire',
+      transferInstructions:
+        'Veuillez virer le montant exact de la commande sur le compte bancaire ci-dessous. Indiquez votre référence de commande dans le libellé du virement afin que nous puissions identifier votre paiement.',
+      copyBankDetails: 'Copier les coordonnées bancaires',
+      copiedBankDetails: 'Coordonnées copiées',
+      intlTransferTitle: 'Virements bancaires internationaux',
+      intlTransferDesc:
+        'Les virements internationaux (IBAN / SWIFT, EUR, USD, GBP, MAD) peuvent entraîner des frais bancaires, une conversion de devise et des délais de traitement. La confirmation n’est jamais instantanée.',
+      paymentRefLabel: 'Référence du virement (optionnel)',
+      paymentRefPlaceholder: 'Ex. VIR-8472910',
+      uploadReceiptLabel: 'Joindre un justificatif de virement (optionnel)',
+      uploadReceiptHint: 'PNG, JPG, WEBP ou PDF (max 450 Ko)',
+      receiptAttached: 'Justificatif joint',
+      removeReceipt: 'Retirer le justificatif',
+      completedTransferBtn: 'J’ai effectué le virement bancaire',
+      saveAwaitingPaymentBtn: 'Enregistrer la commande (en attente de virement)',
+      securityNote: 'Aucun mot de passe bancaire, code PIN ou code OTP n’est jamais demandé.',
       placeOrder: 'Confirmer la commande',
-      orderConfirmedTitle: 'Commande confirmée',
+      orderConfirmedTitle: 'Commande enregistrée',
       orderConfirmedSubtitle:
-        'Merci pour votre confiance. Votre pièce est en cours de préparation et de calage dans notre atelier.',
+        'Merci pour votre commande. Finalisez votre règlement en ligne pour lancer la préparation de votre pièce.',
+      awaitingVerificationTitle: 'Virement en attente de vérification',
+      awaitingVerificationSubtitle:
+        'Votre justificatif a bien été transmis. Notre équipe vérifiera la réception des fonds avant de valider votre commande et vous enverra un e-mail de confirmation.',
+      awaitingPaymentTitle: 'En attente de virement bancaire',
+      awaitingPaymentSubtitle:
+        'Votre commande est réservée. Effectuez le virement avec votre référence pour permettre la vérification.',
       orderRefLabel: 'Référence de commande',
+      orderStatusLabel: 'Statut de la commande',
       continueShopping: 'Continuer la visite',
+      paypalPayNowBtn: 'Payer via PayPal',
+      paypalEmailLabel: 'Compte PayPal du vendeur',
+      paypalInstructions:
+        'Réglez votre commande via PayPal en mentionnant votre référence, puis confirmez la commande ci-dessous.',
+      paypalUnconfigured:
+        'Confirmez votre commande ci-dessous : notre atelier vous enverra votre lien de paiement PayPal par e-mail (ou choisissez le Virement Bancaire).',
+      cardPayNowBtn: 'Payer par carte bancaire',
+      cardInstructions:
+        'Ouvrez le lien de paiement sécurisé par carte (Visa / Mastercard) avec votre référence de commande, puis validez ci-dessous.',
+      cardUnconfigured:
+        'Confirmez votre commande ci-dessous : notre atelier vous transmettra votre lien de paiement sécurisé par carte par e-mail (ou optez pour le Virement Bancaire).',
+      txRefLabel: 'Référence / ID de transaction (optionnel)',
+      txRefPlaceholder: 'Ex. ID PayPal ou code d’autorisation carte',
+      statusLabels: {
+        'Awaiting Payment': 'En attente de paiement',
+        'Awaiting Bank Transfer Verification': 'En attente de vérification du virement',
+        'Payment Confirmed': 'Paiement confirmé',
+        'Payment Rejected': 'Paiement refusé',
+        'Order Processing': 'En cours de préparation',
+        Shipped: 'Expédiée',
+        Completed: 'Terminée',
+        Cancelled: 'Annulée',
+      },
     },
     footer: {
-      tagline: 'Maison de poterie marocaine authentique. Fès, Tamegroute, Safi et Marrakech.',
+      tagline: 'Maison de poterie marocaine authentique. Safi & Marrakech.',
       languagesLabel: 'Langues disponibles',
       followUs: 'Suivez-nous',
       newsletterTitle: 'Restez informé des nouvelles collections',
-      newsletterSubtitle: 'Recevez nos éditions limitées de Fès, Tamegroute et Safi.',
+      newsletterSubtitle: 'Recevez nos éditions limitées de Safi et Marrakech.',
       newsletterPlaceholder: 'Votre adresse e-mail',
       newsletterButton: 'S’abonner',
       newsletterSuccess: 'Merci ! Vous êtes inscrit(e) à nos actualités.',
-      atelierAddress: 'Atelier central · Quartier Ain Nokbi, Fès, Maroc',
+      atelierAddress: 'Atelier, Bab Chaaba, Safi, Maroc',
       guarantee: 'Authenticité artisanale garantie · Emballage anti-choc',
       copyright: '© 2026 Dar Al-Fakhar. Tous droits réservés.',
     },
@@ -368,22 +474,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       language: 'اللغة',
     },
     hero: {
-      kicker: 'فخار مغربي أصيل · فاس · تامكروت · آسفي',
+      kicker: 'فخار مغربي أصيل · آسفي · مراكش',
       title: 'طينٌ مُشكّل باليد، تُتوّجه أملاح وألوان عريقة.',
       subtitle:
         'تُصنع كل قطعة وتُنقش وتُشوى في المغرب بأيدي معلمين حرفيين. استكشف معرضنا التفاعلي لتأمل دقة التزجيج والزخارف المغربية الأصيلة.',
       primaryCta: 'استكشاف المعرض',
       secondaryCta: 'عرض جميع القطع',
-      captionRegion: '5 مناطق فخارية تاريخية',
+      captionRegion: 'ورشات آسفي (باب الشعبة) ومراكش',
       captionCraft: 'طين طبيعي وأصباغ معدنية',
       captionShipping: 'تغليف مخصص ومضمون',
     },
     filters: {
       all: 'جميع القطع',
-      fez: 'أزرق فاس',
-      tamegroute: 'أخضر تامكروت',
-      safi: 'ملون آسفي',
-      terracotta: 'فخار الريف ومراكش',
+      safi: 'خزف آسفي',
+      terracotta: 'فخار مراكش',
       tableware: 'أواني المائدة',
       searchPlaceholder: 'ابحث عن زخرفة أو مدينة أو إناء...',
       sortFeatured: 'اختيارات منسقة',
@@ -416,29 +520,22 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       inStock: 'متوفر في الورشة',
     },
     origins: {
-      sectionTitle: 'جغرافيا الطين وبصمة الأقاليم',
+      sectionTitle: 'جغرافيا الطين وبصمة المعلمين',
       sectionSubtitle:
-        'من الأزرق الفاسي الملكي إلى التزجيج الزمردي في الجنوب، تمنح كل منطقة مغربية طينها ونارها طابعاً متفرداً.',
+        'من تل الفخارين في آسفي إلى ورشات الطين الأحمر في مراكش، تحمل كل قطعة إرثاً حرفياً متفرداً.',
       cards: [
         {
-          region: 'فاس ومكناس',
-          title: 'الكوبالت والأرابيسك',
+          region: 'آسفي · باب الشعبة',
+          title: 'التزجيج الكوبالتي والنجوم الملونة',
           description:
-            'طين رمادي ناعم مطلي بالقصدير الأبيض ومرسوم يدوياً بفرشاة دقيقة بأكسيد الكوبالت الخالص.',
-          signature: 'لمعان زجاجي · شَيّ مزدوج',
+            'طين أطلسي نقي يُشكّل في باب الشعبة ويُزيّن بالنجوم الثمانية، والأزرق الكوبالتي العميق، والزجاج الزمردي المصقول يدوياً.',
+          signature: 'شَيّ مزدوج · رسم حر بالفرشاة',
         },
         {
-          region: 'تامكروت · وادي درعة',
-          title: 'التزجيج الزمردي على نار الحطب',
+          region: 'مراكش',
+          title: 'الطين الأحمر المنقوش وأواني المائدة',
           description:
-            'تزجيج تقليدي يمزج السيليكا وأكسيد النحاس، ينتج انسيابات خضراء عميقة لا تتكرر بنفس الشكل مرتين.',
-          signature: 'قطع فريدة · أفران تقليدية',
-        },
-        {
-          region: 'آسفي، مراكش وجبال الريف',
-          title: 'النجوم الملونة والطين البري',
-          description:
-            'من هندسة النجمة الثمانية في آسفي إلى أباريق الريف المصنوعة يدوياً والمزينة بأكسيد المنغنيز.',
+            'فخار مراكش الدافئ المنحوت يدوياً بزخارف هندسية وتزجيج خالٍ من الرصاص مخصص للمائدة والطبخ التقليدي.',
           signature: 'أصباغ طبيعية · نقش يدوي',
         },
       ],
@@ -486,7 +583,7 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       phonePlaceholder: '+212 600 00 00 00',
       serviceLabel: 'نوع الخدمة / الموضوع',
       services: [
-        'طلب فخار مخصص (فاس / تامكروت / آسفي)',
+        'طلب فخار مخصص (آسفي / مراكش)',
         'زيارة خاصة للورشة واختيار القطع',
         'تجهيز المطاعم والرياضات والفنادق',
         'الشحن الدولي والتغليف الآمن',
@@ -517,31 +614,93 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       checkoutCta: 'إتمام الطلب',
       remove: 'إزالة',
       backToBag: 'العودة إلى السلة',
-      checkoutTitle: 'بيانات التوصيل',
+      checkoutTitle: 'بيانات التوصيل والدفع',
       fullName: 'الاسم الكامل',
       email: 'البريد الإلكتروني',
       phone: 'رقم الهاتف',
       address: 'العنوان الكامل',
       cityCountry: 'المدينة والبلد',
       paymentMethod: 'طريقة الدفع',
-      paymentCard: 'بطاقة بنكية آمنة',
-      paymentCod: 'الدفع عند الاستلام',
+      paypalTitle: 'باي بال (PayPal)',
+      paypalDesc: 'ادفع بأمان عبر الإنترنت',
+      cardTitle: 'بطاقة ائتمان / خصم',
+      cardDesc: 'فيزا، ماستركارد والبطاقات المدعومة',
+      bankTitle: 'تحويل بنكي مباشر',
+      bankDesc: 'الدفع مباشرة إلى حسابنا البنكي',
+      bankNameLabel: 'اسم البنك',
+      accountHolderLabel: 'اسم صاحب الحساب',
+      accountNumberLabel: 'رقم الحساب البنكي',
+      ribLabel: 'رقم الحساب المغربي (RIB)',
+      ibanLabel: 'رقم الحساب الدولي (IBAN)',
+      swiftLabel: 'رمز السويفت (SWIFT/BIC)',
+      bankAddressLabel: 'عنوان البنك',
+      acceptedCurrenciesLabel: 'العملات المقبولة',
+      bankNotConfigured: 'لم يقم مدير المتجر بإعداد البيانات البنكية بعد.',
+      selectTransferCurrency: 'عملة التحويل',
+      amountToTransferLabel: 'المبلغ المطلوب تحويله',
+      beneficiaryLabel: 'المستفيد',
+      transferInstructions:
+        'يرجى تحويل المبلغ الدقيق للطلب إلى الحساب البنكي أدناه، وإدراج مرجع الطلب في وصف التحويل لمساعدتنا في مطابقة الدفع.',
+      copyBankDetails: 'نسخ البيانات البنكية',
+      copiedBankDetails: 'تم نسخ البيانات',
+      intlTransferTitle: 'التحويلات البنكية الدولية',
+      intlTransferDesc:
+        'قد تنطوي التحويلات الدولية (IBAN / SWIFT بعملات EUR أو USD أو GBP أو MAD) على رسوم بنكية وفروق صرف وتأخير في المعالجة. التأكيد ليس فورياً.',
+      paymentRefLabel: 'مرجع التحويل (اختياري)',
+      paymentRefPlaceholder: 'مثال: TRF-8472910',
+      uploadReceiptLabel: 'إرفاق إيصال التحويل (اختياري)',
+      uploadReceiptHint: 'PNG أو JPG أو WEBP أو PDF (الحد الأقصى 450 كيلوبايت)',
+      receiptAttached: 'تم إرفاق الإيصال',
+      removeReceipt: 'إزالة الإيصال',
+      completedTransferBtn: 'لقد أتممت التحويل البنكي',
+      saveAwaitingPaymentBtn: 'حفظ الطلب (في انتظار التحويل)',
+      securityNote: 'لن نطلب أبداً كلمات مرور بنكية أو رمز PIN أو رموز تحقق.',
       placeOrder: 'تأكيد الطلب',
-      orderConfirmedTitle: 'تم تأكيد طلبك',
-      orderConfirmedSubtitle: 'شكراً لثقتك. يتم الآن تجهيز وتغليف تحفتك الفخارية بعناية في ورشتنا.',
+      orderConfirmedTitle: 'تم تسجيل الطلب',
+      orderConfirmedSubtitle: 'شكراً لثقتك. يمكنك إكمال الدفع الإلكتروني لبدء تجهيز طلبك.',
+      awaitingVerificationTitle: 'في انتظار التحقق من التحويل البنكي',
+      awaitingVerificationSubtitle:
+        'تم تسجيل طلبك وإشعار التحويل. سيقوم المسؤول بالتحقق من وصول المبلغ وإرسال إشعار عبر البريد الإلكتروني عند التأكيد.',
+      awaitingPaymentTitle: 'في انتظار الدفع عبر التحويل البنكي',
+      awaitingPaymentSubtitle:
+        'تم حجز طلبك. يرجى إجراء التحويل مع تضمين مرجع الطلب ليتم التحقق منه.',
       orderRefLabel: 'رقم المرجع',
+      orderStatusLabel: 'حالة الطلب',
       continueShopping: 'مواصلة التصفح',
+      paypalPayNowBtn: 'الدفع عبر PayPal',
+      paypalEmailLabel: 'حساب PayPal للبائع',
+      paypalInstructions:
+        'ادفع قيمة الطلب عبر PayPal مع ذكر رقم المرجع، ثم أكّد طلبك أدناه.',
+      paypalUnconfigured:
+        'أكّد طلبك أدناه وسيتم إرسال رابط الدفع عبر PayPal إلى بريدك الإلكتروني (أو اختر التحويل البنكي المباشر).',
+      cardPayNowBtn: 'الدفع بالبطاقة البنكية',
+      cardInstructions:
+        'افتح رابط الدفع الآمن بالبطاقة (Visa / Mastercard) مع ذكر رقم المرجع، ثم أكّد طلبك أدناه.',
+      cardUnconfigured:
+        'أكّد طلبك أدناه وسيتم إرسال رابط الدفع بالبطاقة إلى بريدك الإلكتروني (أو اختر التحويل البنكي).',
+      txRefLabel: 'مرجع المعاملة / الدفع (اختياري)',
+      txRefPlaceholder: 'مثال: رقم معاملة PayPal أو البطاقة',
+      statusLabels: {
+        'Awaiting Payment': 'في انتظار الدفع',
+        'Awaiting Bank Transfer Verification': 'في انتظار التحقق من التحويل البنكي',
+        'Payment Confirmed': 'تم تأكيد الدفع',
+        'Payment Rejected': 'تم رفض الدفع',
+        'Order Processing': 'قيد التجهيز',
+        Shipped: 'تم الشحن',
+        Completed: 'مكتمل',
+        Cancelled: 'ملغي',
+      },
     },
     footer: {
-      tagline: 'دار الفخار المغربي الأصيل. فاس، تامكروت، آسفي ومراكش.',
+      tagline: 'دار الفخار المغربي الأصيل. آسفي ومراكش.',
       languagesLabel: 'اللغات المتوفرة',
       followUs: 'تابعونا',
       newsletterTitle: 'اشترك لتصلك أحدث مجموعات الفخار',
-      newsletterSubtitle: 'إصدارات حصرية من فاس وتامكروت وآسفي فور خروجها من الفرن.',
+      newsletterSubtitle: 'إصدارات حصرية من آسفي ومراكش فور خروجها من الفرن.',
       newsletterPlaceholder: 'أدخل بريدك الإلكتروني',
       newsletterButton: 'اشتراك',
       newsletterSuccess: 'شكراً لك! تم تسجيل اشتراكك بنجاح.',
-      atelierAddress: 'الورشة المركزية · حي عين النقبي، فاس، المغرب',
+      atelierAddress: 'ورشة، باب الشعبة، آسفي، المغرب',
       guarantee: 'أصالة حرفية مضمونة · تغليف مقاوم للصدمات',
       copyright: '© 2026 دار الفخار. جميع الحقوق محفوظة.',
     },
@@ -557,22 +716,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       language: 'Language',
     },
     hero: {
-      kicker: 'Authentic Moroccan Pottery · Fez · Tamegroute · Safi',
+      kicker: 'Authentic Moroccan Pottery · Safi · Marrakech',
       title: 'Hand-thrown earth, elevated by centuries-old mineral glazes.',
       subtitle:
         'Each piece is shaped, carved, and kiln-fired in Morocco by master artisans. Explore our dynamic gallery to inspect rich clay textures and traditional geometric motifs.',
       primaryCta: 'Explore the Gallery',
       secondaryCta: 'Browse All Pieces',
-      captionRegion: '5 historic pottery regions',
+      captionRegion: 'Safi (Bab Chaaba) & Marrakech ateliers',
       captionCraft: 'Natural clay & mineral pigments',
       captionShipping: 'Insured custom crating',
     },
     filters: {
       all: 'All Pieces',
-      fez: 'Fez Cobalt',
-      tamegroute: 'Tamegroute Green',
-      safi: 'Safi Polychrome',
-      terracotta: 'Terracotta & Rif',
+      safi: 'Safi Ceramics',
+      terracotta: 'Marrakech Terracotta',
       tableware: 'Tableware',
       searchPlaceholder: 'Search motif, city, or vessel...',
       sortFeatured: 'Curated Order',
@@ -607,27 +764,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
     origins: {
       sectionTitle: 'Regional Kilns & Ceramic Signatures',
       sectionSubtitle:
-        'From royal Fez cobalt brushwork to wood-fired Saharan emerald glazes, each Moroccan region carries distinct clay and fire.',
+        'From the Potters’ Hill of Safi to Marrakech terracotta workshops, every piece unites natural clay, mineral glazes, and living heritage.',
       cards: [
         {
-          region: 'Fez & Meknes',
-          title: 'Cobalt & Arabesques',
+          region: 'Safi · Bab Chaaba',
+          title: 'Cobalt Glazes & Polychrome Stars',
           description:
-            'Fine alluvial grey clay finished in tin-white enamel and hand-painted freehand with pure cobalt oxide.',
-          signature: 'High-gloss glaze · Double fired',
+            'Atlantic calcareous clay shaped in Bab Chaaba, hand-painted with eight-pointed geometric stars, deep cobalt oxide, and radiant emerald glazes.',
+          signature: 'Double-fired · Freehand brushwork',
         },
         {
-          region: 'Tamegroute · Drâa Valley',
-          title: 'Wood-Fired Emerald Glaze',
+          region: 'Marrakech',
+          title: 'Carved Terracotta & Culinary Craft',
           description:
-            'Ancestral silica and copper oxide glaze yielding deep organic emerald drips that never repeat identically.',
-          signature: 'One-of-a-kind · Pit kilns',
-        },
-        {
-          region: 'Safi, Marrakech & Rif Mountains',
-          title: 'Polychrome Stars & Raw Clay',
-          description:
-            'From Safi saffron-and-turquoise eight-pointed stars to hand-built Rif Berber pitchers painted with manganese.',
+            'Warm ochre-red earthenware hand-incised with geometric chevrons and finished in certified lead-free culinary glazes.',
           signature: 'Mineral pigments · Hand-carved',
         },
       ],
@@ -706,32 +856,95 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       checkoutCta: 'Proceed to Checkout',
       remove: 'Remove',
       backToBag: 'Back to Bag',
-      checkoutTitle: 'Delivery Details',
+      checkoutTitle: 'Delivery & Payment',
       fullName: 'Full Name',
       email: 'Email Address',
       phone: 'Phone Number',
       address: 'Street Address',
       cityCountry: 'City & Country',
       paymentMethod: 'Payment Method',
-      paymentCard: 'Secure Credit Card',
-      paymentCod: 'Cash on Delivery',
+      paypalTitle: 'PayPal',
+      paypalDesc: 'Pay securely online',
+      cardTitle: 'Credit / Debit Card',
+      cardDesc: 'Visa, Mastercard, and supported cards',
+      bankTitle: 'Direct Bank Transfer',
+      bankDesc: 'Pay directly to our bank account',
+      bankNameLabel: 'Bank Name',
+      accountHolderLabel: 'Account Holder Name',
+      accountNumberLabel: 'Bank Account Number',
+      ribLabel: 'RIB (Morocco)',
+      ibanLabel: 'IBAN (International)',
+      swiftLabel: 'SWIFT / BIC Code',
+      bankAddressLabel: 'Bank Address',
+      acceptedCurrenciesLabel: 'Accepted Currencies',
+      bankNotConfigured:
+        'Bank transfer account details have not been configured by the administrator yet.',
+      selectTransferCurrency: 'Transfer Currency',
+      amountToTransferLabel: 'Amount to Transfer',
+      beneficiaryLabel: 'Beneficiary Information',
+      transferInstructions:
+        'Please transfer the exact order amount to the bank account below. Include your order reference in the transfer description to help us identify your payment.',
+      copyBankDetails: 'Copy Bank Details',
+      copiedBankDetails: 'Bank Details Copied',
+      intlTransferTitle: 'International Bank Transfers',
+      intlTransferDesc:
+        'International transfers (IBAN / SWIFT in EUR, USD, GBP, or MAD) may involve bank fees, currency conversion, and processing delays. Confirmation is verified manually and is never instant.',
+      paymentRefLabel: 'Transfer Payment Reference (Optional)',
+      paymentRefPlaceholder: 'e.g. TRF-8472910',
+      uploadReceiptLabel: 'Upload Transfer Receipt (Optional)',
+      uploadReceiptHint: 'PNG, JPG, WEBP, or PDF (max 450 KB)',
+      receiptAttached: 'Receipt attached',
+      removeReceipt: 'Remove receipt',
+      completedTransferBtn: 'I Have Completed the Bank Transfer',
+      saveAwaitingPaymentBtn: 'Reserve Order (Awaiting Payment)',
+      securityNote: 'We never ask for banking passwords, PINs, or one-time codes.',
       placeOrder: 'Confirm Order',
-      orderConfirmedTitle: 'Order Confirmed',
+      orderConfirmedTitle: 'Order Recorded',
       orderConfirmedSubtitle:
-        'Thank you for your order. Your pottery is now being wrapped and custom-crated at our workshop.',
+        'Thank you for your order. Please complete online payment to begin workshop preparation.',
+      awaitingVerificationTitle: 'Awaiting Bank Transfer Verification',
+      awaitingVerificationSubtitle:
+        'Thank you. Your order is recorded as Awaiting Bank Transfer Verification. Our administrator will confirm receipt of funds and send you an email notification.',
+      awaitingPaymentTitle: 'Awaiting Payment',
+      awaitingPaymentSubtitle:
+        'Your order is reserved. Complete the bank transfer using your order reference so we can verify your payment.',
       orderRefLabel: 'Order Reference',
+      orderStatusLabel: 'Order Status',
       continueShopping: 'Continue Browsing',
+      paypalPayNowBtn: 'Pay with PayPal',
+      paypalEmailLabel: 'Merchant PayPal Account',
+      paypalInstructions:
+        'Complete your payment via PayPal quoting your order reference, then confirm your order below.',
+      paypalUnconfigured:
+        'Confirm your order below and our workshop will email your PayPal payment request (or switch to Direct Bank Transfer).',
+      cardPayNowBtn: 'Pay by Credit / Debit Card',
+      cardInstructions:
+        'Open our secure Visa / Mastercard payment link using your order reference, then confirm your order below.',
+      cardUnconfigured:
+        'Confirm your order below and our workshop will email you a secure Visa / Mastercard payment link (or choose Direct Bank Transfer).',
+      txRefLabel: 'Transaction / Payment ID (optional)',
+      txRefPlaceholder: 'e.g. PayPal transaction ID or card auth code',
+      statusLabels: {
+        'Awaiting Payment': 'Awaiting Payment',
+        'Awaiting Bank Transfer Verification': 'Awaiting Bank Transfer Verification',
+        'Payment Confirmed': 'Payment Confirmed',
+        'Payment Rejected': 'Payment Rejected',
+        'Order Processing': 'Order Processing',
+        Shipped: 'Shipped',
+        Completed: 'Completed',
+        Cancelled: 'Cancelled',
+      },
     },
     footer: {
-      tagline: 'Authentic Moroccan pottery house. Fez, Tamegroute, Safi & Marrakech.',
+      tagline: 'Authentic Moroccan pottery house. Safi & Marrakech.',
       languagesLabel: 'Available Languages',
       followUs: 'Connect with us',
       newsletterTitle: 'Stay updated on new pottery collections',
-      newsletterSubtitle: 'Receive quiet dispatches when fresh kiln batches leave Fez and Tamegroute.',
+      newsletterSubtitle: 'Receive quiet dispatches when fresh kiln batches leave Safi and Marrakech.',
       newsletterPlaceholder: 'Enter your email address',
       newsletterButton: 'Subscribe',
       newsletterSuccess: 'Subscribed! Thank you for joining our collection list.',
-      atelierAddress: 'Central Atelier · Ain Nokbi Quarter, Fez, Morocco',
+      atelierAddress: 'Atelier, Bab Chaaba, Safi, Morocco',
       guarantee: 'Verified artisanal provenance · Shock-resistant crating',
       copyright: '© 2026 Dar Al-Fakhar. All rights reserved.',
     },
@@ -747,22 +960,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       language: 'Idioma',
     },
     hero: {
-      kicker: 'Cerámica Marroquí Auténtica · Fez · Tamegroute · Safi',
+      kicker: 'Cerámica Marroquí Auténtica · Safi · Marrakech',
       title: 'Barro moldeado a mano, realzado por esmaltes minerales centenarios.',
       subtitle:
         'Cada pieza se tornea, talla y cuece en Marruecos por maestros artesanos. Recorra nuestra galería dinámica para apreciar cada textura y motivo geométrico.',
       primaryCta: 'Explorar la galería',
       secondaryCta: 'Ver todas las piezas',
-      captionRegion: '5 regiones alfareras históricas',
+      captionRegion: 'Talleres de Safi (Bab Chaaba) y Marrakech',
       captionCraft: 'Arcilla natural y pigmentos minerales',
       captionShipping: 'Embalaje a medida asegurado',
     },
     filters: {
       all: 'Todas las piezas',
-      fez: 'Azul de Fez',
-      tamegroute: 'Verde Tamegroute',
-      safi: 'Policromía de Safi',
-      terracotta: 'Terracota y Rif',
+      safi: 'Cerámica de Safi',
+      terracotta: 'Terracota de Marrakech',
       tableware: 'Arte de mesa',
       searchPlaceholder: 'Buscar motivo, ciudad o vasija...',
       sortFeatured: 'Selección curada',
@@ -797,28 +1008,21 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
     origins: {
       sectionTitle: 'Regiones Alfareras y Sellos Cerámicos',
       sectionSubtitle:
-        'Desde el cobalto real de Fez hasta el esmalte esmeralda cocido a leña en el valle del Draa, cada región aporta un carácter único.',
+        'Desde la Colina de los Alfareros en Safi hasta los talleres de terracota de Marrakech, cada pieza conserva un fuego y oficio únicos.',
       cards: [
         {
-          region: 'Fez y Meknes',
-          title: 'Cobalto y Arabescos',
+          region: 'Safi · Bab Chaaba',
+          title: 'Esmaltes Cobalto y Estrellas Policromadas',
           description:
-            'Arcilla gris decantada con baño de estaño blanco y pinceladas libres con óxido de cobalto puro.',
-          signature: 'Acabado brillante · Doble cocción',
+            'Arcilla calcárea atlántica torneada en Bab Chaaba, pintada a mano con estrellas octogonales, cobalto intenso y vidriados esmeralda.',
+          signature: 'Doble cocción · Pincelada libre',
         },
         {
-          region: 'Tamegroute · Valle del Draa',
-          title: 'Esmalte Esmeralda a Fuego de Leña',
+          region: 'Marrakech',
+          title: 'Terracota Tallada y Arte Culinario',
           description:
-            'Vidriado ancestral de sílice y cobre que crea gotas verde profundo irrepetibles en cada horneado.',
-          signature: 'Piezas únicas · Hornos de tierra',
-        },
-        {
-          region: 'Safi, Marrakech y Montañas del Rif',
-          title: 'Estrellas Policromadas y Barro Vivo',
-          description:
-            'Desde estrellas octogonales de Safi hasta cántaros bereberes modelados sin torno y pintados con manganeso.',
-          signature: 'Pigmentos naturales · Talla manual',
+            'Barro rojo ocre grabado a mano con motivos geométricos y acabado con esmaltes culinarios certificados sin plomo.',
+          signature: 'Pigmentos minerales · Talla manual',
         },
       ],
     },
@@ -896,32 +1100,95 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       checkoutCta: 'Finalizar pedido',
       remove: 'Eliminar',
       backToBag: 'Volver a la cesta',
-      checkoutTitle: 'Datos de entrega',
+      checkoutTitle: 'Datos de entrega y pago',
       fullName: 'Nombre completo',
       email: 'Correo electrónico',
       phone: 'Teléfono',
       address: 'Dirección postal',
       cityCountry: 'Ciudad y País',
       paymentMethod: 'Método de pago',
-      paymentCard: 'Tarjeta bancaria segura',
-      paymentCod: 'Pago contra reembolso',
+      paypalTitle: 'PayPal',
+      paypalDesc: 'Pague en línea con seguridad',
+      cardTitle: 'Tarjeta de crédito / débito',
+      cardDesc: 'Visa, Mastercard y tarjetas compatibles',
+      bankTitle: 'Transferencia Bancaria Directa',
+      bankDesc: 'Pague directamente a nuestra cuenta bancaria',
+      bankNameLabel: 'Banco',
+      accountHolderLabel: 'Titular de la cuenta',
+      accountNumberLabel: 'Número de cuenta',
+      ribLabel: 'RIB (Marruecos)',
+      ibanLabel: 'IBAN (internacional)',
+      swiftLabel: 'Código SWIFT / BIC',
+      bankAddressLabel: 'Dirección del banco',
+      acceptedCurrenciesLabel: 'Divisas aceptadas',
+      bankNotConfigured:
+        'Los datos bancarios aún no han sido configurados por el administrador.',
+      selectTransferCurrency: 'Divisa de transferencia',
+      amountToTransferLabel: 'Importe a transferir',
+      beneficiaryLabel: 'Beneficiario',
+      transferInstructions:
+        'Transfiera el importe exacto del pedido a la cuenta bancaria indicada abajo e incluya su referencia de pedido en el concepto para identificar su pago.',
+      copyBankDetails: 'Copiar datos bancarios',
+      copiedBankDetails: 'Datos copiados',
+      intlTransferTitle: 'Transferencias internacionales',
+      intlTransferDesc:
+        'Las transferencias internacionales (IBAN / SWIFT en EUR, USD, GBP o MAD) pueden conllevar comisiones bancarias, conversión de divisa y demoras. La confirmación nunca es instantánea.',
+      paymentRefLabel: 'Referencia del pago (opcional)',
+      paymentRefPlaceholder: 'Ej. TRF-8472910',
+      uploadReceiptLabel: 'Subir comprobante de transferencia (opcional)',
+      uploadReceiptHint: 'PNG, JPG, WEBP o PDF (máx. 450 KB)',
+      receiptAttached: 'Comprobante adjunto',
+      removeReceipt: 'Eliminar comprobante',
+      completedTransferBtn: 'He completado la transferencia bancaria',
+      saveAwaitingPaymentBtn: 'Guardar pedido (pendiente de pago)',
+      securityNote: 'Nunca solicitamos contraseñas bancarias, PIN ni códigos OTP.',
       placeOrder: 'Confirmar pedido',
-      orderConfirmedTitle: 'Pedido confirmado',
+      orderConfirmedTitle: 'Pedido registrado',
       orderConfirmedSubtitle:
-        'Gracias por su compra. Estamos preparando y protegiendo su pieza artesanal en el taller.',
+        'Gracias por su compra. Complete el pago en línea para iniciar la preparación de su pieza.',
+      awaitingVerificationTitle: 'En espera de verificación bancaria',
+      awaitingVerificationSubtitle:
+        'Gracias. El administrador verificará la recepción de los fondos y le enviará un correo electrónico cuando el pago sea confirmado.',
+      awaitingPaymentTitle: 'Pendiente de pago',
+      awaitingPaymentSubtitle:
+        'Su pedido está reservado. Realice la transferencia con su referencia para verificar el pago.',
       orderRefLabel: 'Referencia del pedido',
+      orderStatusLabel: 'Estado del pedido',
       continueShopping: 'Seguir explorando',
+      paypalPayNowBtn: 'Pagar con PayPal',
+      paypalEmailLabel: 'Cuenta PayPal del vendedor',
+      paypalInstructions:
+        'Realice su pago por PayPal indicando la referencia del pedido y confirme abajo.',
+      paypalUnconfigured:
+        'Confirme su pedido abajo y le enviaremos la solicitud de pago PayPal por correo (o elija transferencia bancaria).',
+      cardPayNowBtn: 'Pagar con tarjeta',
+      cardInstructions:
+        'Abra el enlace seguro de pago con tarjeta (Visa / Mastercard) con su referencia y confirme abajo.',
+      cardUnconfigured:
+        'Confirme su pedido abajo y le enviaremos un enlace seguro de pago con tarjeta por correo (o elija transferencia bancaria).',
+      txRefLabel: 'Referencia / ID de transacción (opcional)',
+      txRefPlaceholder: 'Ej. ID de PayPal o autorización de tarjeta',
+      statusLabels: {
+        'Awaiting Payment': 'Pendiente de pago',
+        'Awaiting Bank Transfer Verification': 'Pendiente de verificación bancaria',
+        'Payment Confirmed': 'Pago confirmado',
+        'Payment Rejected': 'Pago rechazado',
+        'Order Processing': 'En preparación',
+        Shipped: 'Enviado',
+        Completed: 'Completado',
+        Cancelled: 'Cancelado',
+      },
     },
     footer: {
-      tagline: 'Casa de cerámica marroquí auténtica. Fez, Tamegroute, Safi y Marrakech.',
+      tagline: 'Casa de cerámica marroquí auténtica. Safi y Marrakech.',
       languagesLabel: 'Idiomas disponibles',
       followUs: 'Síguenos',
       newsletterTitle: 'Novedades de nuestras colecciones',
-      newsletterSubtitle: 'Reciba avisos de nuevas piezas recién salidas del horno.',
+      newsletterSubtitle: 'Reciba avisos de nuevas piezas de Safi y Marrakech recién salidas del horno.',
       newsletterPlaceholder: 'Su correo electrónico',
       newsletterButton: 'Suscribirse',
       newsletterSuccess: '¡Suscripción confirmada! Gracias por acompañarnos.',
-      atelierAddress: 'Taller central · Barrio Ain Nokbi, Fez, Marruecos',
+      atelierAddress: 'Taller, Bab Chaaba, Safi, Marruecos',
       guarantee: 'Autenticidad artesanal garantizada · Embalaje antigolpes',
       copyright: '© 2026 Dar Al-Fakhar. Todos los derechos reservados.',
     },
@@ -937,22 +1204,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       language: 'Lingua',
     },
     hero: {
-      kicker: 'Ceramica Marocchina Autentica · Fès · Tamegroute · Safi',
+      kicker: 'Ceramica Marocchina Autentica · Safi · Marrakech',
       title: 'Terra plasmata a mano, impreziosita da smalti minerali secolari.',
       subtitle:
         'Ogni opera è tornita, incisa e cotta in Marocco da maestri ceramisti. Esplorate la nostra galleria dinamica per ammirare le trame degli smalti e i motivi tradizionali.',
       primaryCta: 'Esplora la galleria',
       secondaryCta: 'Vedi tutte le opere',
-      captionRegion: '5 regioni ceramiche storiche',
+      captionRegion: 'Laboratori di Safi (Bab Chaaba) e Marrakech',
       captionCraft: 'Argilla naturale e pigmenti minerali',
       captionShipping: 'Imballaggio su misura assicurato',
     },
     filters: {
       all: 'Tutte le opere',
-      fez: 'Blu di Fès',
-      tamegroute: 'Verde Tamegroute',
-      safi: 'Policromia di Safi',
-      terracotta: 'Terracotta e Rif',
+      safi: 'Ceramica di Safi',
+      terracotta: 'Terracotta di Marrakech',
       tableware: 'Arte della tavola',
       searchPlaceholder: 'Cerca motivo, città o vaso...',
       sortFeatured: 'Selezione curata',
@@ -987,27 +1252,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
     origins: {
       sectionTitle: 'Territori e Firme Ceramiche',
       sectionSubtitle:
-        'Dal cobalto reale di Fès alle colature smeraldo cotte a legna nella valle del Drâa, ogni regione custodisce un fuoco unico.',
+        'Dalla Collina dei Vasai di Safi ai laboratori di terracotta di Marrakech, ogni creazione custodisce un fuoco unico.',
       cards: [
         {
-          region: 'Fès e Meknès',
-          title: 'Cobalto e Arabeschi',
+          region: 'Safi · Bab Chaaba',
+          title: 'Smalti Cobalto e Stelle Policrome',
           description:
-            'Argilla grigia alluvionale smaltata a stagno bianco e dipinta a mano libera con ossido di cobalto puro.',
-          signature: 'Finitura lucida · Doppia cottura',
+            'Argilla calcarea atlantica tornita a Bab Chaaba e dipinta a mano libera con stelle ottagonali, cobalto intenso e smalti smeraldo.',
+          signature: 'Doppia cottura · Pennellata a mano',
         },
         {
-          region: 'Tamegroute · Valle del Drâa',
-          title: 'Smalto Smeraldo a Fuoco di Legna',
+          region: 'Marrakech',
+          title: 'Terracotta Incisa e Arte della Tavola',
           description:
-            'Invetriatura ancestrale di silice e rame che produce colature verde intenso irripetibili.',
-          signature: 'Pezzi unici · Forni tradizionali',
-        },
-        {
-          region: 'Safi, Marrakech e Montagne del Rif',
-          title: 'Stelle Policrome e Terra Cruda',
-          description:
-            'Dalle geometrie ottagonali di Safi alle brocche berbere modellate a mano e decorate al manganese.',
+            'Argilla rossa ocra incisa manualmente con motivi geometrici e rifinita con smalti alimentari certificati senza piombo.',
           signature: 'Pigmenti naturali · Incisione a mano',
         },
       ],
@@ -1086,32 +1344,95 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       checkoutCta: 'Procedi all’ordine',
       remove: 'Rimuovi',
       backToBag: 'Torna al carrello',
-      checkoutTitle: 'Dettagli di consegna',
+      checkoutTitle: 'Consegna e Pagamento',
       fullName: 'Nome e cognome',
       email: 'Indirizzo e-mail',
       phone: 'Telefono',
       address: 'Indirizzo',
       cityCountry: 'Città e Paese',
       paymentMethod: 'Metodo di pagamento',
-      paymentCard: 'Carta di credito sicura',
-      paymentCod: 'Pagamento alla consegna',
+      paypalTitle: 'PayPal',
+      paypalDesc: 'Paga online in sicurezza',
+      cardTitle: 'Carta di credito / debito',
+      cardDesc: 'Visa, Mastercard e carte supportate',
+      bankTitle: 'Bonifico Bancario Diretto',
+      bankDesc: 'Paga direttamente sul nostro conto bancario',
+      bankNameLabel: 'Banca',
+      accountHolderLabel: 'Intestatario del conto',
+      accountNumberLabel: 'Numero di conto',
+      ribLabel: 'RIB (Marocco)',
+      ibanLabel: 'IBAN (internazionale)',
+      swiftLabel: 'Codice SWIFT / BIC',
+      bankAddressLabel: 'Indirizzo della banca',
+      acceptedCurrenciesLabel: 'Valute accettate',
+      bankNotConfigured:
+        'Le coordinate bancarie non sono ancora state configurate dall’amministratore.',
+      selectTransferCurrency: 'Valuta del bonifico',
+      amountToTransferLabel: 'Importo da trasferire',
+      beneficiaryLabel: 'Beneficiario',
+      transferInstructions:
+        'Trasferite l’importo esatto dell’ordine sul conto bancario indicato di seguito e inserite il riferimento dell’ordine nella causale per aiutarci a identificare il pagamento.',
+      copyBankDetails: 'Copia coordinate bancarie',
+      copiedBankDetails: 'Coordinate copiate',
+      intlTransferTitle: 'Bonifici bancari internazionali',
+      intlTransferDesc:
+        'I bonifici internazionali (IBAN / SWIFT in EUR, USD, GBP o MAD) possono comportare spese bancarie, conversione di valuta e tempi di elaborazione. La conferma non è istantanea.',
+      paymentRefLabel: 'Riferimento bonifico (opzionale)',
+      paymentRefPlaceholder: 'Es. TRF-8472910',
+      uploadReceiptLabel: 'Carica ricevuta del bonifico (opzionale)',
+      uploadReceiptHint: 'PNG, JPG, WEBP o PDF (max 450 KB)',
+      receiptAttached: 'Ricevuta allegata',
+      removeReceipt: 'Rimuovi ricevuta',
+      completedTransferBtn: 'Ho completato il bonifico bancario',
+      saveAwaitingPaymentBtn: 'Salva ordine (in attesa di pagamento)',
+      securityNote: 'Non richiediamo mai password bancarie, PIN o codici OTP.',
       placeOrder: 'Conferma ordine',
-      orderConfirmedTitle: 'Ordine confermato',
+      orderConfirmedTitle: 'Ordine registrato',
       orderConfirmedSubtitle:
-        'Grazie per la fiducia. La vostra opera è in fase di preparazione e imballaggio nel nostro laboratorio.',
+        'Grazie per la fiducia. Completate il pagamento online per avviare la preparazione.',
+      awaitingVerificationTitle: 'In attesa di verifica del bonifico',
+      awaitingVerificationSubtitle:
+        'Grazie. L’amministratore verificherà la ricezione dei fondi e invierà un’e-mail di conferma.',
+      awaitingPaymentTitle: 'In attesa di pagamento',
+      awaitingPaymentSubtitle:
+        'Il vostro ordine è riservato. Effettuate il bonifico indicando il riferimento ordine.',
       orderRefLabel: 'Riferimento ordine',
+      orderStatusLabel: 'Stato dell’ordine',
       continueShopping: 'Continua la visita',
+      paypalPayNowBtn: 'Paga con PayPal',
+      paypalEmailLabel: 'Account PayPal del venditore',
+      paypalInstructions:
+        'Effettua il pagamento tramite PayPal indicando il riferimento ordine, quindi conferma qui sotto.',
+      paypalUnconfigured:
+        'Conferma l’ordine qui sotto: ti invieremo via e-mail la richiesta di pagamento PayPal (oppure scegli Bonifico Bancario).',
+      cardPayNowBtn: 'Paga con carta',
+      cardInstructions:
+        'Apri il link sicuro per carta (Visa / Mastercard) inserendo il riferimento ordine, quindi conferma qui sotto.',
+      cardUnconfigured:
+        'Conferma l’ordine qui sotto: ti invieremo via e-mail il link sicuro per carta (oppure scegli Bonifico Bancario).',
+      txRefLabel: 'Riferimento / ID transazione (opzionale)',
+      txRefPlaceholder: 'Es. ID PayPal o codice autorizzazione carta',
+      statusLabels: {
+        'Awaiting Payment': 'In attesa di pagamento',
+        'Awaiting Bank Transfer Verification': 'In attesa di verifica bonifico',
+        'Payment Confirmed': 'Pagamento confermato',
+        'Payment Rejected': 'Pagamento rifiutato',
+        'Order Processing': 'In lavorazione',
+        Shipped: 'Spedito',
+        Completed: 'Completato',
+        Cancelled: 'Annullato',
+      },
     },
     footer: {
-      tagline: 'Casa di ceramica marocchina autentica. Fès, Tamegroute, Safi e Marrakech.',
+      tagline: 'Casa di ceramica marocchina autentica. Safi e Marrakech.',
       languagesLabel: 'Lingue disponibili',
       followUs: 'Seguici',
       newsletterTitle: 'Aggiornamenti sulle nuove collezioni',
-      newsletterSubtitle: 'Ricevi anteprime sulle nuove cotture artigianali da Fès e Tamegroute.',
+      newsletterSubtitle: 'Ricevi anteprime sulle nuove cotture artigianali da Safi e Marrakech.',
       newsletterPlaceholder: 'Il tuo indirizzo e-mail',
       newsletterButton: 'Iscriviti',
       newsletterSuccess: 'Iscrizione confermata! Grazie.',
-      atelierAddress: 'Laboratorio centrale · Quartiere Ain Nokbi, Fès, Marocco',
+      atelierAddress: 'Atelier, Bab Chaaba, Safi, Marocco',
       guarantee: 'Autenticità artigianale garantita · Imballaggio antiurto',
       copyright: '© 2026 Dar Al-Fakhar. Tutti i diritti riservati.',
     },
@@ -1127,22 +1448,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       language: 'Idioma',
     },
     hero: {
-      kicker: 'Cerâmica Marroquina Autêntica · Fez · Tamegroute · Safi',
+      kicker: 'Cerâmica Marroquina Autêntica · Safi · Marrakech',
       title: 'Barro moldado à mão, exaltado por esmaltes minerais seculares.',
       subtitle:
         'Cada peça é torneada, esculpida e cozida em Marrocos por mestres artesãos. Explore nossa galeria dinâmica para observar a riqueza das texturas e motivos tradicionais.',
       primaryCta: 'Explorar a galeria',
       secondaryCta: 'Ver todas as peças',
-      captionRegion: '5 regiões oleiras históricas',
+      captionRegion: 'Oficinas de Safi (Bab Chaaba) e Marrakech',
       captionCraft: 'Argila natural e pigmentos minerais',
       captionShipping: 'Embalagem sob medida segurada',
     },
     filters: {
       all: 'Todas as peças',
-      fez: 'Azul de Fez',
-      tamegroute: 'Verde Tamegroute',
-      safi: 'Policromia de Safi',
-      terracotta: 'Terracota e Rife',
+      safi: 'Cerâmica de Safi',
+      terracotta: 'Terracota de Marrakech',
       tableware: 'Mesa posta',
       searchPlaceholder: 'Pesquisar motivo, cidade ou vaso...',
       sortFeatured: 'Seleção curada',
@@ -1177,27 +1496,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
     origins: {
       sectionTitle: 'Regiões Oleiras e Assinaturas Cerâmicas',
       sectionSubtitle:
-        'Do azul cobalto real de Fez ao verde esmeralda cozido a lenha no vale do Drâa, cada região possui uma identidade singular.',
+        'Da Colina dos Oleiros de Safi às oficinas de terracota de Marrakech, cada criação traz uma identidade singular.',
       cards: [
         {
-          region: 'Fez e Meknès',
-          title: 'Cobalto e Arabescos',
+          region: 'Safi · Bab Chaaba',
+          title: 'Esmaltes Cobalto e Estrelas Policromadas',
           description:
-            'Argila cinza aluvial esmaltada com estanho branco e pintada à mão livre com óxido de cobalto puro.',
-          signature: 'Acabamento brilhante · Dupla queima',
+            'Argila calcária atlântica moldada em Bab Chaaba e pintada à mão livre com estrelas octogonais, azul cobalto profundo e vidrados esmeralda.',
+          signature: 'Dupla queima · Pintura à mão livre',
         },
         {
-          region: 'Tamegroute · Vale do Drâa',
-          title: 'Esmalte Esmeralda a Fogo de Lenha',
+          region: 'Marrakech',
+          title: 'Terracota Entalhada e Mesa Posta',
           description:
-            'Vidrado ancestral de sílica e cobre que cria escorrimentos verde-profundo irrepetíveis.',
-          signature: 'Peças únicas · Fornos tradicionais',
-        },
-        {
-          region: 'Safi, Marrakech e Montanhas do Rife',
-          title: 'Estrelas Policromadas e Barro Vivo',
-          description:
-            'Das estrelas octogonais de Safi aos jarros berberes moldados à mão e pintados com manganês.',
+            'Barro vermelho-ocre entalhado manualmente com motivos geométricos e esmaltes culinários certificados livres de chumbo.',
           signature: 'Pigmentos naturais · Entalhe manual',
         },
       ],
@@ -1276,32 +1588,95 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       checkoutCta: 'Finalizar pedido',
       remove: 'Remover',
       backToBag: 'Voltar à sacola',
-      checkoutTitle: 'Dados de entrega',
+      checkoutTitle: 'Entrega e Pagamento',
       fullName: 'Nome completo',
       email: 'E-mail',
       phone: 'Telefone',
       address: 'Endereço completo',
       cityCountry: 'Cidade e País',
       paymentMethod: 'Forma de pagamento',
-      paymentCard: 'Cartão de crédito seguro',
-      paymentCod: 'Pagamento na entrega',
+      paypalTitle: 'PayPal',
+      paypalDesc: 'Pague online com segurança',
+      cardTitle: 'Cartão de Crédito / Débito',
+      cardDesc: 'Visa, Mastercard e cartões aceitos',
+      bankTitle: 'Transferência Bancária Direta',
+      bankDesc: 'Pague diretamente para nossa conta bancária',
+      bankNameLabel: 'Banco',
+      accountHolderLabel: 'Titular da conta',
+      accountNumberLabel: 'Número da conta',
+      ribLabel: 'RIB (Marrocos)',
+      ibanLabel: 'IBAN (internacional)',
+      swiftLabel: 'Código SWIFT / BIC',
+      bankAddressLabel: 'Endereço do banco',
+      acceptedCurrenciesLabel: 'Moedas aceitas',
+      bankNotConfigured:
+        'Os dados bancários ainda não foram configurados pelo administrador.',
+      selectTransferCurrency: 'Moeda da transferência',
+      amountToTransferLabel: 'Valor a transferir',
+      beneficiaryLabel: 'Beneficiário',
+      transferInstructions:
+        'Transfira o valor exato do pedido para a conta bancária abaixo e inclua a referência do pedido na descrição para identificarmos o pagamento.',
+      copyBankDetails: 'Copiar dados bancários',
+      copiedBankDetails: 'Dados copiados',
+      intlTransferTitle: 'Transferências internacionais',
+      intlTransferDesc:
+        'Transferências internacionais (IBAN / SWIFT em EUR, USD, GBP ou MAD) podem envolver taxas bancárias, câmbio e prazos de compensação. A confirmação não é instantânea.',
+      paymentRefLabel: 'Referência da transferência (opcional)',
+      paymentRefPlaceholder: 'Ex. TRF-8472910',
+      uploadReceiptLabel: 'Enviar comprovante (opcional)',
+      uploadReceiptHint: 'PNG, JPG, WEBP ou PDF (máx. 450 KB)',
+      receiptAttached: 'Comprovante anexado',
+      removeReceipt: 'Remover comprovante',
+      completedTransferBtn: 'Concluí a transferência bancária',
+      saveAwaitingPaymentBtn: 'Reservar pedido (aguardando pagamento)',
+      securityNote: 'Nunca solicitamos senhas bancárias, PIN ou códigos OTP.',
       placeOrder: 'Confirmar pedido',
-      orderConfirmedTitle: 'Pedido confirmado',
+      orderConfirmedTitle: 'Pedido registrado',
       orderConfirmedSubtitle:
-        'Obrigado pela preferência. Sua peça está sendo cuidadosamente embalada em nosso ateliê.',
+        'Obrigado pela preferência. Conclua o pagamento online para iniciarmos o preparo.',
+      awaitingVerificationTitle: 'Aguardando verificação bancária',
+      awaitingVerificationSubtitle:
+        'Obrigado. O administrador verificará o recebimento dos fundos e enviará um e-mail de confirmação.',
+      awaitingPaymentTitle: 'Aguardando pagamento',
+      awaitingPaymentSubtitle:
+        'Seu pedido foi reservado. Conclua a transferência informando sua referência.',
       orderRefLabel: 'Referência do pedido',
+      orderStatusLabel: 'Status do pedido',
       continueShopping: 'Continuar explorando',
+      paypalPayNowBtn: 'Pagar com PayPal',
+      paypalEmailLabel: 'Conta PayPal do vendedor',
+      paypalInstructions:
+        'Efetue o pagamento via PayPal informando a referência do pedido e confirme abaixo.',
+      paypalUnconfigured:
+        'Confirme o pedido abaixo e enviaremos a solicitação de pagamento PayPal por e-mail (ou escolha transferência bancária).',
+      cardPayNowBtn: 'Pagar com cartão',
+      cardInstructions:
+        'Abra o link seguro de pagamento por cartão (Visa / Mastercard) com sua referência e confirme abaixo.',
+      cardUnconfigured:
+        'Confirme o pedido abaixo e enviaremos o link seguro de pagamento por cartão por e-mail (ou escolha transferência bancária).',
+      txRefLabel: 'Referência / ID da transação (opcional)',
+      txRefPlaceholder: 'Ex. ID do PayPal ou autorização do cartão',
+      statusLabels: {
+        'Awaiting Payment': 'Aguardando pagamento',
+        'Awaiting Bank Transfer Verification': 'Aguardando verificação bancária',
+        'Payment Confirmed': 'Pagamento confirmado',
+        'Payment Rejected': 'Pagamento rejeitado',
+        'Order Processing': 'Em preparação',
+        Shipped: 'Enviado',
+        Completed: 'Concluído',
+        Cancelled: 'Cancelado',
+      },
     },
     footer: {
-      tagline: 'Casa de cerâmica marroquina autêntica. Fez, Tamegroute, Safi e Marrakech.',
+      tagline: 'Casa de cerâmica marroquina autêntica. Safi e Marrakech.',
       languagesLabel: 'Idiomas disponíveis',
       followUs: 'Siga-nos',
       newsletterTitle: 'Receba novidades das novas coleções',
-      newsletterSubtitle: 'Saiba em primeira mão quando novas peças saírem do forno.',
+      newsletterSubtitle: 'Saiba em primeira mão quando novas peças de Safi e Marrakech saírem do forno.',
       newsletterPlaceholder: 'Seu endereço de e-mail',
       newsletterButton: 'Inscrever-se',
       newsletterSuccess: 'Inscrição confirmada! Obrigado.',
-      atelierAddress: 'Ateliê central · Bairro Ain Nokbi, Fez, Marrocos',
+      atelierAddress: 'Ateliê, Bab Chaaba, Safi, Marrocos',
       guarantee: 'Autenticidade artesanal garantida · Embalagem anti-impacto',
       copyright: '© 2026 Dar Al-Fakhar. Todos os direitos reservados.',
     },
@@ -1317,22 +1692,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       language: 'Sprache',
     },
     hero: {
-      kicker: 'Authentische Marokkanische Keramik · Fès · Tamegroute · Safi',
+      kicker: 'Authentische Marokkanische Keramik · Safi · Marrakech',
       title: 'Handgeformter Ton, veredelt durch jahrhundertealte Mineralglasuren.',
       subtitle:
         'Jedes Stück wird in Marokko von Meisterhand gedreht, geschnitzt und gebrannt. Entdecken Sie unsere dynamische Galerie für feine Texturen und traditionelle Ornamente.',
       primaryCta: 'Galerie entdecken',
       secondaryCta: 'Alle Stücke ansehen',
-      captionRegion: '5 historische Töpferregionen',
+      captionRegion: 'Werkstätten in Safi (Bab Chaaba) & Marrakech',
       captionCraft: 'Naturton und Mineralpigmente',
       captionShipping: 'Versicherter Spezialversand',
     },
     filters: {
       all: 'Alle Stücke',
-      fez: 'Fès-Kobalt',
-      tamegroute: 'Tamegroute-Grün',
-      safi: 'Safi-Polychrom',
-      terracotta: 'Terrakotta & Rif',
+      safi: 'Keramik aus Safi',
+      terracotta: 'Terrakotta · Marrakech',
       tableware: 'Tafelkultur',
       searchPlaceholder: 'Nach Motiv, Stadt oder Gefäß suchen...',
       sortFeatured: 'Kuratierte Auswahl',
@@ -1367,27 +1740,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
     origins: {
       sectionTitle: 'Regionale Brennöfen & Handschriften',
       sectionSubtitle:
-        'Vom königlichen Fès-Kobalt bis zur holzgebrannten Smaragdglasur aus der Sahara prägen Erde und Feuer jede Region.',
+        'Vom Töpferhügel in Safi bis zu den Terrakotta-Werkstätten in Marrakech prägen Erde und Feuer jedes Gefäß.',
       cards: [
         {
-          region: 'Fès & Meknès',
-          title: 'Kobalt & Arabesken',
+          region: 'Safi · Bab Chaaba',
+          title: 'Kobaltglasuren & Polychrome Sterne',
           description:
-            'Feiner Schwemmlandton mit weißer Zinnglasur und freihändiger Pinselmalerei aus reinem Kobaltoxid.',
-          signature: 'Hochglanz · Zweifach gebrannt',
+            'Atlantischer Kalkton aus Bab Chaaba, freihändig bemalt mit achtzackigen Sternen, tiefem Kobaltblau und leuchtenden Smaragdglasuren.',
+          signature: 'Zweifach gebrannt · Freie Pinselmalerei',
         },
         {
-          region: 'Tamegroute · Drâa-Tal',
-          title: 'Holzgebrannte Smaragdglasur',
+          region: 'Marrakech',
+          title: 'Geschnitzte Terrakotta & Tafelkultur',
           description:
-            'Überlieferte Quarz-Kupfer-Glasur mit tiefgrünen Läufern, die jedes Gefäß zu einem Unikat macht.',
-          signature: 'Einzelstücke · Erdöfen',
-        },
-        {
-          region: 'Safi, Marrakech & Rif-Gebirge',
-          title: 'Polychrome Sterne & Rohton',
-          description:
-            'Von achtzackigen Sternen aus Safi bis zu freihand aufgebauten Berber-Krügen mit Manganmalerei.',
+            'Warmer ockerroter Ton, von Hand mit geometrischen Ornamenten verziert und mit zertifizierten bleifreien Glasuren veredelt.',
           signature: 'Mineralpigmente · Handschnitzerei',
         },
       ],
@@ -1466,32 +1832,95 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       checkoutCta: 'Zur Kasse',
       remove: 'Entfernen',
       backToBag: 'Zurück zum Warenkorb',
-      checkoutTitle: 'Lieferadresse',
+      checkoutTitle: 'Lieferung & Zahlung',
       fullName: 'Vollständiger Name',
       email: 'E-Mail-Adresse',
       phone: 'Telefonnummer',
       address: 'Straße und Hausnummer',
       cityCountry: 'Stadt & Land',
       paymentMethod: 'Zahlungsart',
-      paymentCard: 'Sichere Kreditkarte',
-      paymentCod: 'Nachnahme bei Lieferung',
+      paypalTitle: 'PayPal',
+      paypalDesc: 'Sicher online bezahlen',
+      cardTitle: 'Kredit- / Debitkarte',
+      cardDesc: 'Visa, Mastercard und unterstützte Karten',
+      bankTitle: 'Direkte Banküberweisung',
+      bankDesc: 'Direkt auf unser Bankkonto überweisen',
+      bankNameLabel: 'Bankname',
+      accountHolderLabel: 'Kontoinhaber',
+      accountNumberLabel: 'Kontonummer',
+      ribLabel: 'RIB (Marokko)',
+      ibanLabel: 'IBAN (international)',
+      swiftLabel: 'SWIFT / BIC-Code',
+      bankAddressLabel: 'Bankadresse',
+      acceptedCurrenciesLabel: 'Akzeptierte Währungen',
+      bankNotConfigured:
+        'Die Bankverbindung wurde vom Administrator noch nicht hinterlegt.',
+      selectTransferCurrency: 'Überweisungswährung',
+      amountToTransferLabel: 'Zu überweisender Betrag',
+      beneficiaryLabel: 'Begünstigter',
+      transferInstructions:
+        'Bitte überweisen Sie den genauen Bestellbetrag auf das untenstehende Konto und geben Sie Ihre Bestellnummer im Verwendungszweck an.',
+      copyBankDetails: 'Bankdaten kopieren',
+      copiedBankDetails: 'Bankdaten kopiert',
+      intlTransferTitle: 'Internationale Überweisungen',
+      intlTransferDesc:
+        'Internationale Überweisungen (IBAN / SWIFT in EUR, USD, GBP oder MAD) können Bankgebühren, Währungsumrechnung und Bearbeitungszeiten verursachen. Eine Bestätigung erfolgt nie sofort.',
+      paymentRefLabel: 'Zahlungsreferenz (optional)',
+      paymentRefPlaceholder: 'z. B. TRF-8472910',
+      uploadReceiptLabel: 'Überweisungsbeleg hochladen (optional)',
+      uploadReceiptHint: 'PNG, JPG, WEBP oder PDF (max. 450 KB)',
+      receiptAttached: 'Beleg angehängt',
+      removeReceipt: 'Beleg entfernen',
+      completedTransferBtn: 'Ich habe die Banküberweisung abgeschlossen',
+      saveAwaitingPaymentBtn: 'Bestellung reservieren (Zahlung ausstehend)',
+      securityNote: 'Wir fragen niemals nach Bankpasswörtern, PINs oder TAN-Codes.',
       placeOrder: 'Bestellung bestätigen',
-      orderConfirmedTitle: 'Bestellung bestätigt',
+      orderConfirmedTitle: 'Bestellung erfasst',
       orderConfirmedSubtitle:
-        'Vielen Dank für Ihr Vertrauen. Ihr Unikat wird in unserer Werkstatt sorgfältig verpackt.',
+        'Vielen Dank. Bitte schließen Sie die Online-Zahlung ab, um den Versand vorzubereiten.',
+      awaitingVerificationTitle: 'Warten auf Prüfung der Überweisung',
+      awaitingVerificationSubtitle:
+        'Vielen Dank. Unser Team prüft den Zahlungseingang und benachrichtigt Sie nach Bestätigung per E-Mail.',
+      awaitingPaymentTitle: 'Warten auf Zahlung',
+      awaitingPaymentSubtitle:
+        'Ihre Bestellung ist reserviert. Bitte überweisen Sie den Betrag mit Angabe der Bestellnummer.',
       orderRefLabel: 'Bestellnummer',
+      orderStatusLabel: 'Bestellstatus',
       continueShopping: 'Weiter stöbern',
+      paypalPayNowBtn: 'Mit PayPal bezahlen',
+      paypalEmailLabel: 'PayPal-Konto des Händlers',
+      paypalInstructions:
+        'Bezahlen Sie per PayPal unter Angabe Ihrer Bestellnummer und bestätigen Sie unten.',
+      paypalUnconfigured:
+        'Bestätigen Sie unten Ihre Bestellung; wir senden Ihnen die PayPal-Zahlungsanforderung per E-Mail (oder wählen Sie Banküberweisung).',
+      cardPayNowBtn: 'Mit Kredit-/Debitkarte zahlen',
+      cardInstructions:
+        'Öffnen Sie den sicheren Kartenzahlungs-Link (Visa / Mastercard) mit Ihrer Bestellnummer und bestätigen Sie unten.',
+      cardUnconfigured:
+        'Bestätigen Sie unten Ihre Bestellung; wir senden Ihnen den sicheren Karten-Zahlungslink per E-Mail (oder wählen Sie Banküberweisung).',
+      txRefLabel: 'Transaktions-ID / Referenz (optional)',
+      txRefPlaceholder: 'z. B. PayPal-Transaktions-ID oder Kartencode',
+      statusLabels: {
+        'Awaiting Payment': 'Warten auf Zahlung',
+        'Awaiting Bank Transfer Verification': 'Warten auf Überweisungsprüfung',
+        'Payment Confirmed': 'Zahlung bestätigt',
+        'Payment Rejected': 'Zahlung abgelehnt',
+        'Order Processing': 'In Bearbeitung',
+        Shipped: 'Versandt',
+        Completed: 'Abgeschlossen',
+        Cancelled: 'Storniert',
+      },
     },
     footer: {
-      tagline: 'Haus für authentische marokkanische Keramik. Fès, Tamegroute, Safi & Marrakech.',
+      tagline: 'Haus für authentische marokkanische Keramik. Safi & Marrakech.',
       languagesLabel: 'Verfügbare Sprachen',
       followUs: 'Folgen Sie uns',
       newsletterTitle: 'Neuigkeiten zu neuen Kollektionen',
-      newsletterSubtitle: 'Erhalten Sie Hinweise zu frisch gebrannten Unikaten aus Fès & Tamegroute.',
+      newsletterSubtitle: 'Erhalten Sie Hinweise zu frisch gebrannten Unikaten aus Safi & Marrakech.',
       newsletterPlaceholder: 'Ihre E-Mail-Adresse',
       newsletterButton: 'Abonnieren',
       newsletterSuccess: 'Erfolgreich angemeldet! Vielen Dank.',
-      atelierAddress: 'Zentralatelier · Viertel Ain Nokbi, Fès, Marokko',
+      atelierAddress: 'Atelier, Bab Chaaba, Safi, Marokko',
       guarantee: 'Geprüfte Handwerkskunst · Stoßsichere Verpackung',
       copyright: '© 2026 Dar Al-Fakhar. Alle Rechte vorbehalten.',
     },
@@ -1507,22 +1936,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       language: 'Язык',
     },
     hero: {
-      kicker: 'Подлинная марокканская керамика · Фес · Тамегрут · Сафи',
+      kicker: 'Подлинная марокканская керамика · Сафи · Марракеш',
       title: 'Глина ручной работы, украшенная многовековыми минеральными глазурями.',
       subtitle:
         'Каждое изделие вылеплено, расписано и обожжено в Марокко мастерами-гончарами. Исследуйте нашу динамическую галерею, чтобы рассмотреть живую фактуру и традиционные орнаменты.',
       primaryCta: 'Открыть галерею',
       secondaryCta: 'Все изделия',
-      captionRegion: '5 исторических центров керамики',
+      captionRegion: 'Мастерские Сафи (Баб-Шааба) и Марракеша',
       captionCraft: 'Природная глина и минеральные пигменты',
       captionShipping: 'Надёжная индивидуальная упаковка',
     },
     filters: {
       all: 'Все изделия',
-      fez: 'Кобальт Феса',
-      tamegroute: 'Изумруд Тамегрута',
-      safi: 'Полихромия Сафи',
-      terracotta: 'Терракота и Риф',
+      safi: 'Керамика Сафи',
+      terracotta: 'Терракота Марракеша',
       tableware: 'Сервировка',
       searchPlaceholder: 'Поиск по узору, городу или форме...',
       sortFeatured: 'Выбор куратора',
@@ -1557,27 +1984,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
     origins: {
       sectionTitle: 'Региональные школы и печати мастеров',
       sectionSubtitle:
-        'От королевского кобальта Феса до изумрудной глазури пустыни Драа — каждый регион Марокко хранит свой огонь и глину.',
+        'От Холма гончаров в Сафи до мастерских терракоты Марракеша — каждое изделие хранит свой огонь и глину.',
       cards: [
         {
-          region: 'Фес и Мекнес',
-          title: 'Кобальт и арабески',
+          region: 'Сафи · Баб-Шааба',
+          title: 'Кобальт и полихромные звёзды',
           description:
-            'Тонкая серая глина с белой оловянной эмалью и ручной росписью чистым оксидом кобальта.',
-          signature: 'Глянцевый блеск · Двойной обжиг',
+            'Атлантическая известковая глина из квартала Баб-Шааба, расписанная вручную восьмиконечными звёздами, кобальтом и изумрудной глазурью.',
+          signature: 'Двойной обжиг · Ручная роспись',
         },
         {
-          region: 'Тамегрут · Долина Драа',
-          title: 'Изумрудная глазурь на дровах',
+          region: 'Марракеш',
+          title: 'Резная терракота и сервировка',
           description:
-            'Древний состав из кремнезёма и меди даёт глубокие изумрудные потёки, неповторимые на каждом сосуде.',
-          signature: 'Единственные экземпляры · Земляные печи',
-        },
-        {
-          region: 'Сафи, Марракеш и горы Риф',
-          title: 'Полихромные звёзды и живая глина',
-          description:
-            'От восьмиконечных звёзд Сафи до берберских кувшинов ручной лепки с росписью марганцем.',
+            'Тёплая красная глина с ручной геометрической резьбой и безопасной пищевой глазурью без содержания свинца.',
           signature: 'Минеральные краски · Ручная резьба',
         },
       ],
@@ -1656,32 +2076,94 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       checkoutCta: 'Оформить заказ',
       remove: 'Удалить',
       backToBag: 'Вернуться в корзину',
-      checkoutTitle: 'Данные доставки',
+      checkoutTitle: 'Доставка и оплата',
       fullName: 'Полное имя',
       email: 'Эл. почта',
       phone: 'Телефон',
       address: 'Адрес доставки',
       cityCountry: 'Город и страна',
       paymentMethod: 'Способ оплаты',
-      paymentCard: 'Банковская карта',
-      paymentCod: 'Оплата при получении',
+      paypalTitle: 'PayPal',
+      paypalDesc: 'Безопасная онлайн-оплата',
+      cardTitle: 'Банковская карта',
+      cardDesc: 'Visa, Mastercard и поддерживаемые карты',
+      bankTitle: 'Прямой банковский перевод',
+      bankDesc: 'Оплата напрямую на наш банковский счёт',
+      bankNameLabel: 'Банк',
+      accountHolderLabel: 'Владелец счёта',
+      accountNumberLabel: 'Номер счёта',
+      ribLabel: 'RIB (Марокко)',
+      ibanLabel: 'IBAN (международный)',
+      swiftLabel: 'Код SWIFT / BIC',
+      bankAddressLabel: 'Адрес банка',
+      acceptedCurrenciesLabel: 'Принимаемые валюты',
+      bankNotConfigured: 'Банковские реквизиты ещё не настроены администратором.',
+      selectTransferCurrency: 'Валюта перевода',
+      amountToTransferLabel: 'Сумма к переводу',
+      beneficiaryLabel: 'Получатель',
+      transferInstructions:
+        'Пожалуйста, переведите точную сумму заказа на указанный ниже счёт и укажите номер заказа в назначении платежа.',
+      copyBankDetails: 'Копировать реквизиты',
+      copiedBankDetails: 'Реквизиты скопированы',
+      intlTransferTitle: 'Международные переводы',
+      intlTransferDesc:
+        'Международные переводы (IBAN / SWIFT в EUR, USD, GBP или MAD) могут сопровождаться комиссией банка, конвертацией и задержками. Подтверждение выполняется вручную и не является мгновенным.',
+      paymentRefLabel: 'Номер перевода (необязательно)',
+      paymentRefPlaceholder: 'Напр. TRF-8472910',
+      uploadReceiptLabel: 'Загрузить квитанцию (необязательно)',
+      uploadReceiptHint: 'PNG, JPG, WEBP или PDF (до 450 КБ)',
+      receiptAttached: 'Квитанция прикреплена',
+      removeReceipt: 'Удалить квитанцию',
+      completedTransferBtn: 'Я выполнил банковский перевод',
+      saveAwaitingPaymentBtn: 'Сохранить заказ (ожидание оплаты)',
+      securityNote: 'Мы никогда не запрашиваем пароли от банка, ПИН-коды или коды подтверждения.',
       placeOrder: 'Подтвердить заказ',
-      orderConfirmedTitle: 'Заказ подтверждён',
+      orderConfirmedTitle: 'Заказ оформлен',
       orderConfirmedSubtitle:
-        'Благодарим за доверие. Ваше изделие уже готовится к бережной упаковке в нашей мастерской.',
+        'Спасибо! Завершите онлайн-оплату для начала подготовки вашего заказа.',
+      awaitingVerificationTitle: 'Ожидает проверки банковского перевода',
+      awaitingVerificationSubtitle:
+        'Спасибо. Администратор проверит поступление средств и отправит вам уведомление на эл. почту.',
+      awaitingPaymentTitle: 'Ожидает оплаты',
+      awaitingPaymentSubtitle:
+        'Заказ зарезервирован. Выполните перевод с указанием номера заказа для проверки.',
       orderRefLabel: 'Номер заказа',
+      orderStatusLabel: 'Статус заказа',
       continueShopping: 'Продолжить просмотр',
+      paypalPayNowBtn: 'Оплатить через PayPal',
+      paypalEmailLabel: 'Аккаунт PayPal продавца',
+      paypalInstructions:
+        'Оплатите заказ через PayPal с указанием номера заказа, затем подтвердите заказ ниже.',
+      paypalUnconfigured:
+        'Подтвердите заказ ниже — мы отправим ссылку для оплаты PayPal на ваш e-mail (или выберите банковский перевод).',
+      cardPayNowBtn: 'Оплатить банковской картой',
+      cardInstructions:
+        'Перейдите по защищённой ссылке для оплаты картой (Visa / Mastercard) с номером заказа и подтвердите заказ ниже.',
+      cardUnconfigured:
+        'Подтвердите заказ ниже — мы отправим ссылку для оплаты картой на ваш e-mail (или выберите банковский перевод).',
+      txRefLabel: 'ID транзакции / номер платежа (необязательно)',
+      txRefPlaceholder: 'Например, ID транзакции PayPal или код карты',
+      statusLabels: {
+        'Awaiting Payment': 'Ожидает оплаты',
+        'Awaiting Bank Transfer Verification': 'Ожидает проверки перевода',
+        'Payment Confirmed': 'Оплата подтверждена',
+        'Payment Rejected': 'Платёж отклонён',
+        'Order Processing': 'В обработке',
+        Shipped: 'Отправлен',
+        Completed: 'Выполнен',
+        Cancelled: 'Отменён',
+      },
     },
     footer: {
-      tagline: 'Дом подлинной марокканской керамики. Фес, Тамегрут, Сафи и Марракеш.',
+      tagline: 'Дом подлинной марокканской керамики. Сафи и Марракеш.',
       languagesLabel: 'Доступные языки',
       followUs: 'Мы в соцсетях',
       newsletterTitle: 'Новости о новых коллекциях',
-      newsletterSubtitle: 'Узнавайте первыми о свежих изделиях из Феса и Тамегрута.',
+      newsletterSubtitle: 'Узнавайте первыми о свежих изделиях из Сафи и Марракеша.',
       newsletterPlaceholder: 'Ваш e-mail',
       newsletterButton: 'Подписаться',
       newsletterSuccess: 'Вы успешно подписались! Спасибо.',
-      atelierAddress: 'Центральная мастерская · квартал Айн-Нокби, Фес, Марокко',
+      atelierAddress: 'Мастерская, Баб-Шааба, Сафи, Марокко',
       guarantee: 'Гарантия ручной работы · Ударопрочная упаковка',
       copyright: '© 2026 Dar Al-Fakhar. Все права защищены.',
     },
@@ -1697,22 +2179,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       language: '语言',
     },
     hero: {
-      kicker: '摩洛哥正宗手工陶器 · 非斯 · 塔梅格鲁特 · 萨菲',
+      kicker: '摩洛哥正宗手工陶器 · 萨菲 · 马拉喀什',
       title: '手工揉塑泥土，承袭百年矿物釉彩之美。',
       subtitle:
         '每件器皿均由摩洛哥匠人手工拉坯、雕刻并入窑烧制。欢迎在动态画廊中细赏独特的矿物釉面纹理与传统几何纹样。',
       primaryCta: '探索动态画廊',
       secondaryCta: '浏览全部作品',
-      captionRegion: '五大历史制陶重镇',
+      captionRegion: '萨菲 (Bab Chaaba) 与马拉喀什工坊',
       captionCraft: '天然陶土与矿物颜料',
       captionShipping: '定制防震保险配送',
     },
     filters: {
       all: '全部作品',
-      fez: '非斯钴蓝',
-      tamegroute: '塔梅格鲁特翠绿',
-      safi: '萨菲彩绘',
-      terracotta: '红陶与里夫山器',
+      safi: '萨菲陶瓷',
+      terracotta: '马拉喀什红陶',
       tableware: '餐桌雅器',
       searchPlaceholder: '搜索纹样、城市或器型...',
       sortFeatured: '策展推荐',
@@ -1747,27 +2227,20 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
     origins: {
       sectionTitle: '风土窑火与器物印记',
       sectionSubtitle:
-        '从非斯皇家钴蓝手绘，到德拉河谷木柴烧制的祖母绿流釉，摩洛哥各地赋予陶土独一无二的灵魂。',
+        '从萨菲陶艺山丘到马拉喀什红陶工坊，每一件器皿都凝聚着摩洛哥南部大西洋沿岸与红城的千年匠心。',
       cards: [
         {
-          region: '非斯与梅克内斯',
-          title: '钴蓝与阿拉伯藤蔓纹',
+          region: '萨菲 · Bab Chaaba',
+          title: '钴蓝釉彩与多彩八角星',
           description:
-            '细腻冲积灰陶施以锡白釉，再由画师以纯氧化钴矿物颜料徒手细绘。',
-          signature: '莹润亮釉 · 双重入窑',
+            '甄选大西洋沿岸石灰质陶土于萨菲拉坯成型，手工彩绘八角星辰、深邃钴蓝与翠绿矿物釉。',
+          signature: '双重入窑 · 徒手细绘',
         },
         {
-          region: '塔梅格鲁特 · 德拉河谷',
-          title: '柴窑祖母绿流釉',
+          region: '马拉喀什',
+          title: '手工雕刻红陶与餐桌雅器',
           description:
-            '古老的石英与铜矿釉料配方在土窑高温下自然流淌，造就无可复制的深翠纹理。',
-          signature: '孤品孤韵 · 传统地窑',
-        },
-        {
-          region: '萨菲、马拉喀什与里夫山区',
-          title: '多彩八角星与原始红陶',
-          description:
-            '既有萨菲番红花黄与绿松石几何星纹，也有里夫山区无轮手捏、锰矿彩绘的柏柏尔水壶。',
+            '暖赭红陶手工雕刻传统几何纹样，辅以认证无铅食品级釉料烧制，兼顾实用与雅致陈设。',
           signature: '天然矿彩 · 手工刻纹',
         },
       ],
@@ -1846,31 +2319,92 @@ export const TRANSLATIONS: Record<LanguageCode, UIStrings> = {
       checkoutCta: '前往结算',
       remove: '移除',
       backToBag: '返回购物袋',
-      checkoutTitle: '收货信息',
+      checkoutTitle: '收货与支付',
       fullName: '收件人姓名',
       email: '电子邮箱',
       phone: '联系电话',
       address: '详细地址',
       cityCountry: '城市与国家',
       paymentMethod: '支付方式',
-      paymentCard: '安全银行卡支付',
-      paymentCod: '货到付款',
+      paypalTitle: 'PayPal',
+      paypalDesc: '安全在线支付',
+      cardTitle: '信用卡 / 借记卡',
+      cardDesc: '支持 Visa、Mastercard 等银行卡',
+      bankTitle: '银行直接转账',
+      bankDesc: '直接汇款至我们的银行账户',
+      bankNameLabel: '银行名称',
+      accountHolderLabel: '账户持有人',
+      accountNumberLabel: '银行账号',
+      ribLabel: 'RIB（摩洛哥账号）',
+      ibanLabel: 'IBAN（国际账号）',
+      swiftLabel: 'SWIFT / BIC 代码',
+      bankAddressLabel: '银行地址',
+      acceptedCurrenciesLabel: '支持币种',
+      bankNotConfigured: '管理员尚未配置银行转账账户信息。',
+      selectTransferCurrency: '转账币种',
+      amountToTransferLabel: '应付转账金额',
+      beneficiaryLabel: '收款人信息',
+      transferInstructions:
+        '请将准确的订单金额转入以下银行账户，并在转账附言中填写您的订单编号，以便我们核对款项。',
+      copyBankDetails: '复制银行信息',
+      copiedBankDetails: '银行信息已复制',
+      intlTransferTitle: '国际银行汇款说明',
+      intlTransferDesc:
+        '国际汇款（IBAN / SWIFT，支持 EUR、USD、GBP、MAD）可能产生银行手续费、汇率转换及到账延迟，款项需人工核对，不会即时确认。',
+      paymentRefLabel: '汇款参考号（选填）',
+      paymentRefPlaceholder: '例如 TRF-8472910',
+      uploadReceiptLabel: '上传转账凭证（选填）',
+      uploadReceiptHint: 'PNG、JPG、WEBP 或 PDF（最大 450 KB）',
+      receiptAttached: '已附加凭证',
+      removeReceipt: '移除凭证',
+      completedTransferBtn: '我已完成银行转账',
+      saveAwaitingPaymentBtn: '保存订单（等待付款）',
+      securityNote: '我们绝不会索要银行密码、PIN 码或一次性验证码。',
       placeOrder: '确认下单',
-      orderConfirmedTitle: '订单已确认',
-      orderConfirmedSubtitle: '感谢您的惠顾，工坊正为您精心包裹并定制防震木箱。',
+      orderConfirmedTitle: '订单已登记',
+      orderConfirmedSubtitle: '感谢您的惠顾，请完成在线支付以安排工坊备货。',
+      awaitingVerificationTitle: '等待银行转账核实',
+      awaitingVerificationSubtitle:
+        '感谢您。订单已进入“等待银行转账核实”状态，管理员确认收款后将向您发送邮件通知。',
+      awaitingPaymentTitle: '等待付款',
+      awaitingPaymentSubtitle: '订单已保留，请使用订单编号完成银行汇款以便我们核实。',
       orderRefLabel: '订单编号',
+      orderStatusLabel: '订单状态',
       continueShopping: '继续浏览',
+      paypalPayNowBtn: '使用 PayPal 付款',
+      paypalEmailLabel: '卖家 PayPal 账户',
+      paypalInstructions:
+        '请通过 PayPal 付款并备注您的订单编号，然后在下方确认订单。',
+      paypalUnconfigured:
+        '在下方确认订单后，工坊将通过邮件向您发送 PayPal 付款链接（或选择银行直接转账）。',
+      cardPayNowBtn: '使用银行卡付款',
+      cardInstructions:
+        '请打开安全银行卡付款链接（Visa / Mastercard）并填写订单编号，然后在下方确认订单。',
+      cardUnconfigured:
+        '在下方确认订单后，工坊将通过邮件向您发送安全银行卡付款链接（或选择银行直接转账）。',
+      txRefLabel: '交易编号 / 付款参考号（选填）',
+      txRefPlaceholder: '例如 PayPal 交易号或银行卡授权码',
+      statusLabels: {
+        'Awaiting Payment': '等待付款',
+        'Awaiting Bank Transfer Verification': '等待银行转账核实',
+        'Payment Confirmed': '已确认收款',
+        'Payment Rejected': '付款被拒',
+        'Order Processing': '备货中',
+        Shipped: '已发货',
+        Completed: '已完成',
+        Cancelled: '已取消',
+      },
     },
     footer: {
-      tagline: '摩洛哥正宗手工陶器工坊。非斯、塔梅格鲁特、萨菲与马拉喀什。',
+      tagline: '摩洛哥正宗手工陶器工坊。萨菲与马拉喀什。',
       languagesLabel: '支持语言',
       followUs: '关注我们',
       newsletterTitle: '订阅新作与窑烧动态',
-      newsletterSubtitle: '第一时间获知非斯与塔梅格鲁特最新出窑的手工陶器系列。',
+      newsletterSubtitle: '第一时间获知萨菲与马拉喀什最新出窑的手工陶器系列。',
       newsletterPlaceholder: '输入您的电子邮箱',
       newsletterButton: '订阅',
       newsletterSuccess: '订阅成功！感谢您的关注。',
-      atelierAddress: '中心工坊 · 摩洛哥非斯 Ain Nokbi 手工业区',
+      atelierAddress: '工坊，摩洛哥萨菲 Bab Chaaba',
       guarantee: '匠人手造正品保障 · 抗震安全包装',
       copyright: '© 2026 Dar Al-Fakhar. 保留所有权利。',
     },

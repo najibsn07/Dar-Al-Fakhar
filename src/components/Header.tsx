@@ -1,7 +1,8 @@
 import { Globe, Menu, ShoppingBag, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { SHOP_TRANSLATIONS } from '../i18n/shopTranslations';
 import { LANGUAGES, UIStrings } from '../i18n/translations';
-import { BrandFontStyle, LanguageCode } from '../types/pottery';
+import { BrandFontStyle, LanguageCode, StorePage } from '../types/pottery';
 
 interface HeaderProps {
   t: UIStrings;
@@ -9,7 +10,8 @@ interface HeaderProps {
   onLanguageChange: (lang: LanguageCode) => void;
   cartCount: number;
   onOpenCart: () => void;
-  onSelectGalleryView: () => void;
+  activePage: StorePage;
+  onNavigatePage: (page: StorePage, sectionId?: string) => void;
   brandName: string;
   logoUrl: string;
   brandColor: string;
@@ -23,7 +25,8 @@ export function Header({
   onLanguageChange,
   cartCount,
   onOpenCart,
-  onSelectGalleryView,
+  activePage,
+  onNavigatePage,
   brandName,
   logoUrl,
   brandColor,
@@ -35,6 +38,7 @@ export function Header({
   const langRef = useRef<HTMLDivElement>(null);
 
   const currentLang = LANGUAGES.find((l) => l.code === language) ?? LANGUAGES[0];
+  const st = SHOP_TRANSLATIONS[language];
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -46,13 +50,19 @@ export function Header({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const handleNav = (page: StorePage, sectionId?: string) => {
+    setMobileMenuOpen(false);
+    onNavigatePage(page, sectionId);
+  };
+
   return (
     <header className="sticky top-0 z-40 bg-[var(--theme-canvas)]/95 backdrop-blur-sm border-b border-[#E4DFD5]">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Brand Logo & Wordmark */}
-        <a
-          href="#top"
-          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--theme-primary)]"
+        <button
+          type="button"
+          onClick={() => handleNav('home', 'top')}
+          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--theme-primary)]"
         >
           <img
             src={logoUrl}
@@ -70,44 +80,60 @@ export function Header({
           >
             {brandName}
           </span>
-        </a>
+        </button>
 
         {/* Zone 2: 5 concise single-line nav links */}
         <nav
           aria-label="Navigation principale"
           className="hidden md:flex items-center gap-6 text-sm font-medium text-[#5C5852]"
         >
-          <a
-            href="#gallery"
-            onClick={onSelectGalleryView}
-            className="hover:text-[#1A1917] transition-colors duration-150 whitespace-nowrap shrink-0 py-1 border-b border-transparent hover:border-[var(--theme-primary)]"
+          <button
+            type="button"
+            onClick={() => handleNav('home', 'top')}
+            className={`transition-colors duration-150 whitespace-nowrap shrink-0 py-1 border-b ${
+              activePage === 'home'
+                ? 'text-[#1A1917] border-[var(--theme-primary)] font-semibold'
+                : 'border-transparent hover:text-[#1A1917] hover:border-[var(--theme-primary)]'
+            }`}
           >
-            {t.nav.gallery}
-          </a>
-          <a
-            href="#gallery"
-            className="hover:text-[#1A1917] transition-colors duration-150 whitespace-nowrap shrink-0 py-1 border-b border-transparent hover:border-[var(--theme-primary)]"
+            {st.homeNav}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNav('shop')}
+            className={`transition-colors duration-150 whitespace-nowrap shrink-0 py-1 border-b ${
+              activePage === 'shop' || activePage === 'product'
+                ? 'text-[#1A1917] border-[var(--theme-primary)] font-semibold'
+                : 'border-transparent hover:text-[#1A1917] hover:border-[var(--theme-primary)]'
+            }`}
           >
-            {t.nav.collection}
-          </a>
-          <a
-            href="#origins"
+            {st.shopNav}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNav('home', 'origins')}
             className="hover:text-[#1A1917] transition-colors duration-150 whitespace-nowrap shrink-0 py-1 border-b border-transparent hover:border-[var(--theme-primary)]"
           >
             {t.nav.origins}
-          </a>
-          <a
-            href="#atelier"
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNav('home', 'atelier')}
             className="hover:text-[#1A1917] transition-colors duration-150 whitespace-nowrap shrink-0 py-1 border-b border-transparent hover:border-[var(--theme-primary)]"
           >
             {t.nav.atelier}
-          </a>
-          <a
-            href="#appointment"
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNav('home', 'appointment')}
             className="hover:text-[#1A1917] transition-colors duration-150 whitespace-nowrap shrink-0 py-1 border-b border-transparent hover:border-[var(--theme-primary)]"
           >
             {t.nav.appointment}
-          </a>
+          </button>
         </nav>
 
         {/* Zone 3: Language Switcher + Primary Bag Action */}
@@ -185,44 +211,41 @@ export function Header({
       {/* Mobile Nav Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-[#E4DFD5] bg-white px-4 py-3 flex flex-col gap-1">
-          <a
-            href="#gallery"
-            onClick={() => {
-              onSelectGalleryView();
-              setMobileMenuOpen(false);
-            }}
-            className="py-2.5 px-2 text-sm font-medium text-[#1A1917] rounded-md hover:bg-[#FAF8F4]"
+          <button
+            type="button"
+            onClick={() => handleNav('home', 'top')}
+            className="py-2.5 px-2 text-start text-sm font-medium text-[#1A1917] rounded-md hover:bg-[#FAF8F4]"
           >
-            {t.nav.gallery}
-          </a>
-          <a
-            href="#gallery"
-            onClick={() => setMobileMenuOpen(false)}
-            className="py-2.5 px-2 text-sm font-medium text-[#1A1917] rounded-md hover:bg-[#FAF8F4]"
+            {st.homeNav}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNav('shop')}
+            className="py-2.5 px-2 text-start text-sm font-medium text-[#1A1917] rounded-md hover:bg-[#FAF8F4]"
           >
-            {t.nav.collection}
-          </a>
-          <a
-            href="#origins"
-            onClick={() => setMobileMenuOpen(false)}
-            className="py-2.5 px-2 text-sm font-medium text-[#1A1917] rounded-md hover:bg-[#FAF8F4]"
+            {st.shopNav}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNav('home', 'origins')}
+            className="py-2.5 px-2 text-start text-sm font-medium text-[#1A1917] rounded-md hover:bg-[#FAF8F4]"
           >
             {t.nav.origins}
-          </a>
-          <a
-            href="#atelier"
-            onClick={() => setMobileMenuOpen(false)}
-            className="py-2.5 px-2 text-sm font-medium text-[#1A1917] rounded-md hover:bg-[#FAF8F4]"
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNav('home', 'atelier')}
+            className="py-2.5 px-2 text-start text-sm font-medium text-[#1A1917] rounded-md hover:bg-[#FAF8F4]"
           >
             {t.nav.atelier}
-          </a>
-          <a
-            href="#appointment"
-            onClick={() => setMobileMenuOpen(false)}
-            className="py-2.5 px-2 text-sm font-medium text-[#1A1917] rounded-md hover:bg-[#FAF8F4]"
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNav('home', 'appointment')}
+            className="py-2.5 px-2 text-start text-sm font-medium text-[#1A1917] rounded-md hover:bg-[#FAF8F4]"
           >
             {t.nav.appointment}
-          </a>
+          </button>
         </div>
       )}
     </header>

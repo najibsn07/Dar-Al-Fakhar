@@ -3,30 +3,39 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ArrowRight, CheckCircle2, Mail } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Mail, Pencil } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { AppointmentSection } from './components/AppointmentSection';
 import { CartDrawer } from './components/CartDrawer';
 import { DynamicGallery } from './components/DynamicGallery';
 import { EditorPanel } from './components/EditorPanel';
 import { Header } from './components/Header';
-import { PieceModal } from './components/PieceModal';
+import { ProductDetailPage } from './components/ProductDetailPage';
 import { ResilientImage } from './components/ResilientImage';
-import { SocialLinks } from './components/SocialLinks';
+import { ShopPage } from './components/ShopPage';
+import { DEFAULT_SOCIAL_LINKS, SocialLinks } from './components/SocialLinks';
 import { HERO_IMAGE, POTTERY_COLLECTION } from './data/pottery';
 import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
 import {
+  EMPTY_BANK_SETTINGS,
+  subscribeBankSettings,
+} from './services/bankOrdersService';
+import { subscribePublishedProducts } from './services/productsService';
+import { subscribePublicSocialLinks } from './services/siteConfigService';
+import {
+  BankSettings,
   CartItem,
   GalleryViewMode,
   LanguageCode,
+  PotteryCategory,
   PotteryPiece,
   SiteConfig,
+  StorePage,
 } from './types/pottery';
 
 const STORAGE_LANG_KEY = 'dar_al_fakhar_lang';
 const STORAGE_CART_KEY = 'dar_al_fakhar_cart';
 const STORAGE_CONFIG_KEY = 'dar_al_fakhar_site_config_v3';
-const STORAGE_PIECES_KEY = 'dar_al_fakhar_pieces_v1';
 const STORAGE_NEWSLETTER_KEY = 'dar_al_fakhar_newsletter_v1';
 
 const DEFAULT_LOGO_URL = '/src/assets/images/dar_al_fakhar_logo_1795815171473.jpg';
@@ -44,12 +53,13 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
   workingHours: 'Monday – Saturday · 09:30 AM to 06:30 PM (Morocco GMT)',
   phoneDisplay: '+212 610 15 44 13',
   whatsappDigits: '00212610154413',
-  locationLine: 'Casablanca / Rabat / Fès, Morocco',
+  locationLine: 'Bab Chaaba, Safi · Marrakech, Morocco',
   heroKickerOverride: '',
   heroTitleOverride: '',
   heroSubtitleOverride: '',
   footerTaglineOverride: '',
   footerAddressOverride: '',
+  socialLinks: DEFAULT_SOCIAL_LINKS,
   priceOverrides: {},
   isPublished: false,
 };
@@ -90,7 +100,9 @@ function getInitialCart(): CartItem[] {
 
 function getInitialSiteConfig(): SiteConfig {
   try {
-    const raw = localStorage.getItem(STORAGE_CONFIG_KEY) ?? localStorage.getItem('dar_al_fakhar_site_config_v2');
+    const raw =
+      localStorage.getItem(STORAGE_CONFIG_KEY) ??
+      localStorage.getItem('dar_al_fakhar_site_config_v2');
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<SiteConfig>;
       return {
@@ -99,6 +111,9 @@ function getInitialSiteConfig(): SiteConfig {
         primaryColor: parsed.primaryColor || DEFAULT_SITE_CONFIG.primaryColor,
         accentColor: parsed.accentColor || DEFAULT_SITE_CONFIG.accentColor,
         canvasColor: parsed.canvasColor || DEFAULT_SITE_CONFIG.canvasColor,
+        socialLinks: Array.isArray(parsed.socialLinks)
+          ? parsed.socialLinks
+          : DEFAULT_SOCIAL_LINKS,
       };
     }
   } catch {
@@ -107,33 +122,32 @@ function getInitialSiteConfig(): SiteConfig {
   return DEFAULT_SITE_CONFIG;
 }
 
-function getInitialPieces(): PotteryPiece[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_PIECES_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {
-    // Ignore storage access errors
-  }
-  return POTTERY_COLLECTION;
-}
-
 export default function App() {
   const [language, setLanguage] = useState<LanguageCode>(getInitialLanguage);
   const [cart, setCart] = useState<CartItem[]>(getInitialCart);
   const [cartOpen, setCartOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<GalleryViewMode>('spotlight');
-  const [inspectedPiece, setInspectedPiece] = useState<PotteryPiece | null>(null);
+
+  // Storefront Multi-Page Navigation State
+  const [activePage, setActivePage] = useState<StorePage>('home');
+  const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(undefined);
+  const [shopCategory, setShopCategory] = useState<PotteryCategory>('all');
+  const [viewMode, setViewMode] = useState<GalleryViewMode>('grid');
+
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(getInitialSiteConfig);
-  const [pieces, setPieces] = useState<PotteryPiece[]>(getInitialPieces);
+  const [pieces, setPieces] = useState<PotteryPiece[]>(POTTERY_COLLECTION);
+  const [bankSettings, setBankSettings] = useState<BankSettings>(EMPTY_BANK_SETTINGS);
 
   const [isEditorHost] = useState<boolean>(detectEditorHost);
   const [publishedUnlocked, setPublishedUnlocked] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('edit') === '1';
+    const params = new URLSearchParams(window.location.search);
+    return params.get('edit') === '1' || params.get('admin') === '1';
   });
+  const [editorOpenRequest, setEditorOpenRequest] = useState<{
+    tab: 'style' | 'content' | 'items' | 'contact' | 'bank' | 'social';
+    nonce: number;
+  } | null>(null);
 
   // Footer newsletter state
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -176,15 +190,34 @@ export default function App() {
     }
   }, [siteConfig]);
 
+  // Subscribe to published products catalog in Firestore (falls back cleanly to initial catalog)
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PIECES_KEY, JSON.stringify(pieces));
-    } catch {
-      // Ignore storage access errors
-    }
-  }, [pieces]);
+    const unsubscribe = subscribePublishedProducts(({ products }) => {
+      if (products.length > 0) {
+        setPieces(products);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
-  // Owner shortcut Ctrl+Shift+E to unlock/lock editor on a published domain
+  // Subscribe to administrator-configured bank details in Firestore
+  useEffect(() => {
+    const unsubscribe = subscribeBankSettings(setBankSettings);
+    return () => unsubscribe();
+  }, []);
+
+  // Subscribe to administrator-published social media links in Firestore (cross-origin sync)
+  useEffect(() => {
+    const unsubscribe = subscribePublicSocialLinks((socialLinks) => {
+      setSiteConfig((prev) => ({
+        ...prev,
+        socialLinks,
+      }));
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Owner shortcut Ctrl+Shift+E to unlock/lock admin panel on published domain
   useEffect(() => {
     function handleShortcut(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
@@ -196,35 +229,89 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleShortcut);
   }, []);
 
-  const activeInspectedPiece = useMemo(() => {
-    if (!inspectedPiece) return null;
-    return pieces.find((p) => p.id === inspectedPiece.id) ?? null;
-  }, [inspectedPiece, pieces]);
+  const activeProduct = useMemo(() => {
+    if (!selectedPieceId) return null;
+    return pieces.find((p) => p.id === selectedPieceId) ?? pieces[0] ?? null;
+  }, [selectedPieceId, pieces]);
+
+  const relatedProducts = useMemo(() => {
+    if (!activeProduct) return [];
+    return pieces
+      .filter((p) => p.id !== activeProduct.id)
+      .sort((a, b) =>
+        a.category === activeProduct.category && b.category !== activeProduct.category
+          ? -1
+          : b.category === activeProduct.category && a.category !== activeProduct.category
+            ? 1
+            : 0
+      )
+      .slice(0, 3);
+  }, [activeProduct, pieces]);
+
+  const handleNavigatePage = (page: StorePage, sectionId?: string) => {
+    setActivePage(page);
+    if (page === 'shop') {
+      setShopCategory('all');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (page === 'home') {
+      if (sectionId && sectionId !== 'top') {
+        window.setTimeout(() => {
+          document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+        }, 60);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+  };
+
+  const handleOpenProduct = (piece: PotteryPiece, initialVariantId?: string) => {
+    setSelectedPieceId(piece.id);
+    setSelectedVariantId(initialVariantId);
+    setActivePage('product');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleAddToCart = (pieceId: string, variantId: string, quantity = 1) => {
+    const piece = pieces.find((p) => p.id === pieceId);
+    const variant = piece?.variants.find((v) => v.id === variantId);
+    const maxStock = typeof variant?.stock === 'number' ? variant.stock : 99;
+    if (maxStock === 0) return;
+
     setCart((prev) => {
       const existing = prev.find(
         (item) => item.pieceId === pieceId && item.variantId === variantId
       );
       if (existing) {
+        const nextQty = Math.min(maxStock, existing.quantity + quantity);
         return prev.map((item) =>
           item.pieceId === pieceId && item.variantId === variantId
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, quantity: nextQty }
             : item
         );
       }
-      return [...prev, { pieceId, variantId, quantity }];
+      return [...prev, { pieceId, variantId, quantity: Math.min(maxStock, quantity) }];
     });
   };
 
+  const handleBuyNow = (pieceId: string, variantId: string, quantity: number) => {
+    handleAddToCart(pieceId, variantId, quantity);
+    setCartOpen(true);
+  };
+
   const handleUpdateQty = (pieceId: string, variantId: string, delta: number) => {
+    const piece = pieces.find((p) => p.id === pieceId);
+    const variant = piece?.variants.find((v) => v.id === variantId);
+    const maxStock = typeof variant?.stock === 'number' ? variant.stock : 99;
+
     setCart((prev) =>
       prev
-        .map((item) =>
-          item.pieceId === pieceId && item.variantId === variantId
-            ? { ...item, quantity: item.quantity + delta }
-            : item
-        )
+        .map((item) => {
+          if (item.pieceId !== pieceId || item.variantId !== variantId) return item;
+          const next = Math.min(maxStock, item.quantity + delta);
+          return { ...item, quantity: next };
+        })
         .filter((item) => item.quantity > 0)
     );
   };
@@ -271,7 +358,8 @@ export default function App() {
         onLanguageChange={setLanguage}
         cartCount={totalBagCount}
         onOpenCart={() => setCartOpen(true)}
-        onSelectGalleryView={() => setViewMode('spotlight')}
+        activePage={activePage}
+        onNavigatePage={handleNavigatePage}
         brandName={siteConfig.brandName}
         logoUrl={siteConfig.logoUrl}
         brandColor={siteConfig.brandColor}
@@ -280,194 +368,224 @@ export default function App() {
       />
 
       <main className="flex-1">
-        {/* SECTION 1: EDITORIAL HERO */}
-        <section className="max-w-[1280px] mx-auto px-4 sm:px-8 pt-10 pb-14 lg:pt-14 lg:pb-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-            {/* Left Copy Column */}
-            <div className="lg:col-span-5 flex flex-col justify-between gap-8 py-2">
-              <div>
-                <p className="text-xs font-medium text-[var(--theme-primary)] tracking-wide">
-                  {heroKicker}
-                </p>
+        {activePage === 'shop' ? (
+          <ShopPage
+            t={t}
+            language={language}
+            pieces={pieces}
+            initialCategory={shopCategory}
+            onBackHome={() => handleNavigatePage('home', 'top')}
+            onOpenProduct={handleOpenProduct}
+            onAddToCart={(pieceId, variantId, qty = 1) =>
+              handleAddToCart(pieceId, variantId, qty)
+            }
+          />
+        ) : activePage === 'product' && activeProduct ? (
+          <ProductDetailPage
+            piece={activeProduct}
+            initialVariantId={selectedVariantId}
+            t={t}
+            language={language}
+            onBackToShop={() => handleNavigatePage('shop')}
+            onBackHome={() => handleNavigatePage('home', 'top')}
+            onAddToCart={handleAddToCart}
+            onBuyNow={handleBuyNow}
+            relatedPieces={relatedProducts}
+            onOpenProduct={handleOpenProduct}
+          />
+        ) : (
+          <>
+            {/* SECTION 1: EDITORIAL HERO */}
+            <section className="max-w-[1280px] mx-auto px-4 sm:px-8 pt-10 pb-14 lg:pt-14 lg:pb-16">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+                {/* Left Copy Column */}
+                <div className="lg:col-span-5 flex flex-col justify-between gap-8 py-2">
+                  <div>
+                    <p className="text-xs font-medium text-[var(--theme-primary)] tracking-wide">
+                      {heroKicker}
+                    </p>
 
-                <h1 className="mt-4 font-display text-4xl sm:text-5xl font-semibold tracking-tight text-[#1A1917] leading-[1.12] [text-wrap:balance]">
-                  {heroHeadline}
-                </h1>
+                    <h1 className="mt-4 font-display text-4xl sm:text-5xl font-semibold tracking-tight text-[#1A1917] leading-[1.12] [text-wrap:balance]">
+                      {heroHeadline}
+                    </h1>
 
-                <p className="mt-5 text-base text-[#5C5852] leading-relaxed max-w-xl">
-                  {heroSubtitle}
-                </p>
+                    <p className="mt-5 text-base text-[#5C5852] leading-relaxed max-w-xl">
+                      {heroSubtitle}
+                    </p>
 
-                <div className="mt-8 flex flex-wrap items-center gap-4">
-                  <a
-                    href="#gallery"
-                    onClick={() => setViewMode('spotlight')}
-                    className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-[var(--theme-primary)] hover:opacity-90 rounded-lg transition-opacity duration-150 whitespace-nowrap min-h-[46px]"
-                  >
-                    <span>{t.hero.primaryCta}</span>
-                    <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
-                  </a>
+                    <div className="mt-8 flex flex-wrap items-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => handleNavigatePage('shop')}
+                        className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-[var(--theme-primary)] hover:opacity-90 rounded-lg transition-opacity duration-150 whitespace-nowrap min-h-[46px]"
+                      >
+                        <span>{t.hero.primaryCta}</span>
+                        <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+                      </button>
 
-                  <a
-                    href="#gallery"
-                    onClick={() => setViewMode('grid')}
-                    className="inline-flex items-center px-5 py-3.5 text-sm font-medium text-[#1A1917] bg-white border border-[#E4DFD5] hover:border-[var(--theme-primary)] rounded-lg transition-colors duration-150 whitespace-nowrap min-h-[46px]"
-                  >
-                    {t.hero.secondaryCta}
-                  </a>
+                      <a
+                        href="#gallery"
+                        onClick={() => setViewMode('grid')}
+                        className="inline-flex items-center px-5 py-3.5 text-sm font-medium text-[#1A1917] bg-white border border-[#E4DFD5] hover:border-[var(--theme-primary)] rounded-lg transition-colors duration-150 whitespace-nowrap min-h-[46px]"
+                      >
+                        {t.hero.secondaryCta}
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* Clean 9-Language Quick Ribbon */}
+                  <div className="pt-6 border-t border-[#E4DFD5]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {LANGUAGES.map((lang) => {
+                        const active = lang.code === language;
+                        return (
+                          <button
+                            key={lang.code}
+                            type="button"
+                            onClick={() => setLanguage(lang.code)}
+                            className={`px-2.5 py-1.5 text-xs rounded-md transition-colors duration-150 whitespace-nowrap ${
+                              active
+                                ? 'bg-[var(--theme-primary)] text-white font-semibold'
+                                : 'text-[#5C5852] hover:text-[#1A1917] hover:bg-[#F2EFE9]'
+                            }`}
+                          >
+                            {lang.nativeName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Dominant Visual Anchor */}
+                <div className="lg:col-span-7">
+                  <div className="relative h-full min-h-[300px] lg:min-h-[460px] rounded-xl overflow-hidden border border-[#E4DFD5] bg-[#F2EFE9]">
+                    <ResilientImage
+                      src={siteConfig.heroImageUrl}
+                      alt={heroHeadline}
+                      accentHex={siteConfig.brandColor}
+                      fallbackTitle={siteConfig.brandName}
+                      className="w-full h-full lg:h-full object-cover"
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Clean 9-Language Quick Ribbon */}
-              <div className="pt-6 border-t border-[#E4DFD5]">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {LANGUAGES.map((lang) => {
-                    const active = lang.code === language;
+              {/* Full-width 3-column Provenance Strip below Hero Split */}
+              <div className="mt-10 pt-6 border-t border-[#E4DFD5] grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-[#5C5852]">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="w-2.5 h-2.5 rounded-xs bg-[var(--theme-primary)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="font-medium text-[#1A1917]">{t.hero.captionRegion}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span
+                    className="w-2.5 h-2.5 rounded-xs bg-[var(--theme-accent)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="font-medium text-[#1A1917]">{t.hero.captionCraft}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#B5482A] shrink-0" aria-hidden="true" />
+                  <span className="font-medium text-[#1A1917]">{t.hero.captionShipping}</span>
+                </div>
+              </div>
+            </section>
+
+            {/* SECTION 2: FEATURED COLLECTION SHOWCASE */}
+            <DynamicGallery
+              t={t}
+              language={language}
+              pieces={pieces}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              onAddToCart={(pieceId, variantId) => handleAddToCart(pieceId, variantId, 1)}
+              onInspectPiece={(piece, variantId) => handleOpenProduct(piece, variantId)}
+              onOpenShop={() => handleNavigatePage('shop')}
+            />
+
+            {/* SECTION 3: REGIONAL ORIGINS & CRAFTSMANSHIP */}
+            <section id="origins" className="py-16 lg:py-20 border-t border-[#E4DFD5] bg-white">
+              <div className="max-w-[1280px] mx-auto px-4 sm:px-8">
+                <div className="max-w-2xl mb-12">
+                  <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#1A1917] [text-wrap:balance]">
+                    {t.origins.sectionTitle}
+                  </h2>
+                  <p className="mt-2.5 text-base text-[#5C5852] leading-relaxed">
+                    {t.origins.sectionSubtitle}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+                  {t.origins.cards.map((card, index) => {
+                    const regionAccents = [
+                      siteConfig.primaryColor,
+                      siteConfig.accentColor,
+                      siteConfig.brandColor,
+                    ];
+                    const accent = regionAccents[index % regionAccents.length];
                     return (
-                      <button
-                        key={lang.code}
-                        type="button"
-                        onClick={() => setLanguage(lang.code)}
-                        className={`px-2.5 py-1.5 text-xs rounded-md transition-colors duration-150 whitespace-nowrap ${
-                          active
-                            ? 'bg-[var(--theme-primary)] text-white font-semibold'
-                            : 'text-[#5C5852] hover:text-[#1A1917] hover:bg-[#F2EFE9]'
-                        }`}
+                      <div
+                        key={card.region}
+                        className="p-6 bg-[var(--theme-canvas)] border border-[#E4DFD5] rounded-xl flex flex-col justify-between gap-5"
                       >
-                        {lang.nativeName}
-                      </button>
+                        <div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-xs font-semibold" style={{ color: accent }}>
+                              {card.region}
+                            </span>
+                            <span className="text-xs text-[#5C5852] tabular-nums">
+                              0{index + 1}
+                            </span>
+                          </div>
+
+                          <h3 className="mt-3 font-display text-2xl font-semibold text-[#1A1917]">
+                            {card.title}
+                          </h3>
+
+                          <p className="mt-2.5 text-sm text-[#5C5852] leading-relaxed">
+                            {card.description}
+                          </p>
+                        </div>
+
+                        <p className="pt-4 border-t border-[#E4DFD5] text-xs font-medium text-[#1A1917]">
+                          {card.signature}
+                        </p>
+                      </div>
                     );
                   })}
                 </div>
-              </div>
-            </div>
 
-            {/* Right Dominant Visual Anchor */}
-            <div className="lg:col-span-7">
-              <div className="relative h-full min-h-[300px] lg:min-h-[460px] rounded-xl overflow-hidden border border-[#E4DFD5] bg-[#F2EFE9]">
-                <ResilientImage
-                  src={siteConfig.heroImageUrl}
-                  alt={heroHeadline}
-                  accentHex={siteConfig.brandColor}
-                  fallbackTitle={siteConfig.brandName}
-                  className="w-full h-full lg:h-full object-cover"
-                />
-              </div>
-            </div>
-          </div>
+                {/* Atelier Craftsmanship Strip */}
+                <div
+                  id="atelier"
+                  className="mt-14 pt-12 border-t border-[#E4DFD5] grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+                >
+                  <div className="lg:col-span-5">
+                    <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#1A1917] [text-wrap:balance]">
+                      {t.atelier.title}
+                    </h3>
+                    <p className="mt-3 text-sm text-[#5C5852] leading-relaxed">{t.atelier.body}</p>
+                  </div>
 
-          {/* Full-width 3-column Provenance Strip below Hero Split */}
-          <div className="mt-10 pt-6 border-t border-[#E4DFD5] grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-[#5C5852]">
-            <div className="flex items-center gap-3">
-              <span
-                className="w-2.5 h-2.5 rounded-xs bg-[var(--theme-primary)] shrink-0"
-                aria-hidden="true"
-              />
-              <span className="font-medium text-[#1A1917]">{t.hero.captionRegion}</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span
-                className="w-2.5 h-2.5 rounded-xs bg-[var(--theme-accent)] shrink-0"
-                aria-hidden="true"
-              />
-              <span className="font-medium text-[#1A1917]">{t.hero.captionCraft}</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#B5482A] shrink-0" aria-hidden="true" />
-              <span className="font-medium text-[#1A1917]">{t.hero.captionShipping}</span>
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 2: DYNAMIC GALLERY & STOREFRONT */}
-        <DynamicGallery
-          t={t}
-          language={language}
-          pieces={pieces}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          onAddToCart={(pieceId, variantId) => handleAddToCart(pieceId, variantId, 1)}
-          onInspectPiece={(piece) => setInspectedPiece(piece)}
-        />
-
-        {/* SECTION 3: REGIONAL ORIGINS & CRAFTSMANSHIP */}
-        <section id="origins" className="py-16 lg:py-20 border-t border-[#E4DFD5] bg-white">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-8">
-            <div className="max-w-2xl mb-12">
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#1A1917] [text-wrap:balance]">
-                {t.origins.sectionTitle}
-              </h2>
-              <p className="mt-2.5 text-base text-[#5C5852] leading-relaxed">
-                {t.origins.sectionSubtitle}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
-              {t.origins.cards.map((card, index) => {
-                const regionAccents = [
-                  siteConfig.primaryColor,
-                  siteConfig.accentColor,
-                  siteConfig.brandColor,
-                ];
-                const accent = regionAccents[index % regionAccents.length];
-                return (
-                  <div
-                    key={card.region}
-                    className="p-6 bg-[var(--theme-canvas)] border border-[#E4DFD5] rounded-xl flex flex-col justify-between gap-5"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-xs font-semibold" style={{ color: accent }}>
-                          {card.region}
-                        </span>
-                        <span className="text-xs text-[#5C5852] tabular-nums">
-                          0{index + 1}
-                        </span>
+                  <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-6">
+                    {t.atelier.points.map((pt) => (
+                      <div key={pt.label} className="space-y-1.5">
+                        <h4 className="text-sm font-semibold text-[#1A1917]">{pt.label}</h4>
+                        <p className="text-xs text-[#5C5852] leading-relaxed">{pt.detail}</p>
                       </div>
-
-                      <h3 className="mt-3 font-display text-2xl font-semibold text-[#1A1917]">
-                        {card.title}
-                      </h3>
-
-                      <p className="mt-2.5 text-sm text-[#5C5852] leading-relaxed">
-                        {card.description}
-                      </p>
-                    </div>
-
-                    <p className="pt-4 border-t border-[#E4DFD5] text-xs font-medium text-[#1A1917]">
-                      {card.signature}
-                    </p>
+                    ))}
                   </div>
-                );
-              })}
-            </div>
-
-            {/* Atelier Craftsmanship Strip */}
-            <div
-              id="atelier"
-              className="mt-14 pt-12 border-t border-[#E4DFD5] grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
-            >
-              <div className="lg:col-span-5">
-                <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#1A1917] [text-wrap:balance]">
-                  {t.atelier.title}
-                </h3>
-                <p className="mt-3 text-sm text-[#5C5852] leading-relaxed">{t.atelier.body}</p>
+                </div>
               </div>
+            </section>
 
-              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-6">
-                {t.atelier.points.map((pt) => (
-                  <div key={pt.label} className="space-y-1.5">
-                    <h4 className="text-sm font-semibold text-[#1A1917]">{pt.label}</h4>
-                    <p className="text-xs text-[#5C5852] leading-relaxed">{pt.detail}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 4: BOOK AN APPOINTMENT & DIRECT WHATSAPP/PHONE CONSULTATION */}
-        <AppointmentSection t={t} siteConfig={siteConfig} />
+            {/* SECTION 4: BOOK AN APPOINTMENT & DIRECT WHATSAPP/PHONE CONSULTATION */}
+            <AppointmentSection t={t} siteConfig={siteConfig} />
+          </>
+        )}
       </main>
 
       {/* FOOTER */}
@@ -501,10 +619,26 @@ export default function App() {
               <span className="text-xs font-medium text-[#5C5852]">
                 {t.footer.followUs}:
               </span>
-              <SocialLinks
-                whatsappDigits={siteConfig.whatsappDigits}
-                phoneDisplay={siteConfig.phoneDisplay}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <SocialLinks
+                  socialLinks={siteConfig.socialLinks}
+                  whatsappDigits={siteConfig.whatsappDigits}
+                  phoneDisplay={siteConfig.phoneDisplay}
+                />
+                {(isEditorHost || publishedUnlocked) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditorOpenRequest({ tab: 'social', nonce: Date.now() })
+                    }
+                    title="Modifier les icônes réseaux sociaux"
+                    className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg bg-[#1A1917] text-white text-xs font-semibold hover:opacity-90 transition-opacity"
+                  >
+                    <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Modifier</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -585,15 +719,7 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Modals & Drawers */}
-      <PieceModal
-        piece={activeInspectedPiece}
-        t={t}
-        language={language}
-        onClose={() => setInspectedPiece(null)}
-        onAddToCart={handleAddToCart}
-      />
-
+      {/* Cart & Checkout Drawer */}
       <CartDrawer
         isOpen={cartOpen}
         onClose={() => setCartOpen(false)}
@@ -601,22 +727,24 @@ export default function App() {
         language={language}
         items={cart}
         pieces={pieces}
+        bankSettings={bankSettings}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
         onClearCart={() => setCart([])}
       />
 
-      {/* Mode Édition Studio: Always shown on editor host, hidden on published website */}
+      {/* Mode Édition & Admin Panel: Always shown on editor host, hidden on published website */}
       <EditorPanel
         siteConfig={siteConfig}
         defaultConfig={DEFAULT_SITE_CONFIG}
         onUpdateConfig={setSiteConfig}
         pieces={pieces}
-        onUpdatePieces={setPieces}
         onResetPieces={() => setPieces(POTTERY_COLLECTION)}
+        bankSettings={bankSettings}
         language={language}
         isEditorHost={isEditorHost}
         publishedUnlocked={publishedUnlocked}
+        openRequest={editorOpenRequest}
       />
     </div>
   );

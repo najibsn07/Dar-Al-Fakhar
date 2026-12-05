@@ -1,47 +1,71 @@
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
+  Building2,
   Check,
-  ChevronDown,
-  ChevronUp,
   Download,
   Eye,
   EyeOff,
   FileJson,
   Image as ImageIcon,
   Layers,
+  LogIn,
   Palette,
   Pencil,
   Phone,
   Plus,
   RotateCcw,
+  Save,
+  Share2,
+  ShieldCheck,
   Trash2,
   Type,
   Upload,
   X,
 } from 'lucide-react';
-import { ChangeEvent, FormEvent, useState } from 'react';
+import { ChangeEvent, useEffect, useState } from 'react';
 import {
+  auth,
+  googleProvider,
+  isAuthorizedAdmin,
+  PRIMARY_ADMIN_EMAIL,
+} from '../firebase';
+import { savePublicSocialLinks } from '../services/siteConfigService';
+import {
+  BankSettings,
   BrandFontStyle,
   LanguageCode,
-  LocalizedText,
-  PotteryCategory,
   PotteryPiece,
   SiteConfig,
+  SocialLinkItem,
+  SocialPlatform,
 } from '../types/pottery';
+import { AdminBankDashboard } from './AdminBankDashboard';
+import { AdminProductsManager } from './AdminProductsManager';
+import {
+  DEFAULT_SOCIAL_LINKS,
+  normalizeSocialHref,
+  SOCIAL_PLATFORM_OPTIONS,
+  SocialPlatformIcon,
+} from './SocialLinks';
 
 interface EditorPanelProps {
   siteConfig: SiteConfig;
   defaultConfig: SiteConfig;
   onUpdateConfig: (next: SiteConfig) => void;
   pieces: PotteryPiece[];
-  onUpdatePieces: (next: PotteryPiece[]) => void;
   onResetPieces: () => void;
+  bankSettings: BankSettings;
   language: LanguageCode;
   isEditorHost: boolean;
   publishedUnlocked: boolean;
+  openRequest?: {
+    tab: 'style' | 'content' | 'items' | 'contact' | 'bank' | 'social';
+    nonce: number;
+  } | null;
 }
 
 const PRIMARY_COLOR_PRESETS = [
-  { label: 'Cobalt Fès', hex: '#163B70' },
+  { label: 'Cobalt Safi', hex: '#163B70' },
   { label: 'Terracotta', hex: '#B5482A' },
   { label: 'Émeraude', hex: '#1D5C42' },
   { label: 'Safran', hex: '#B87414' },
@@ -71,68 +95,50 @@ const BRAND_FONTS: { label: string; value: BrandFontStyle }[] = [
   { label: 'Plus Jakarta Sans (Moderne)', value: 'Plus Jakarta Sans' },
 ];
 
-const CATEGORIES: { value: Exclude<PotteryCategory, 'all'>; label: string }[] = [
-  { value: 'fez', label: 'Bleu de Fès' },
-  { value: 'tamegroute', label: 'Émeraude Tamegroute' },
-  { value: 'safi', label: 'Polychrome Safi' },
-  { value: 'terracotta', label: 'Terre cuite & Rif' },
-  { value: 'tableware', label: 'Art de la table' },
-];
-
-function makeLocalized(text: string): LocalizedText {
-  return {
-    fr: text,
-    ar: text,
-    en: text,
-    es: text,
-    it: text,
-    pt: text,
-    de: text,
-    ru: text,
-    zh: text,
-  };
-}
-
-function updateLocalized(
-  existing: LocalizedText,
-  lang: LanguageCode,
-  value: string
-): LocalizedText {
-  return {
-    ...existing,
-    [lang]: value,
-  };
-}
-
 export function EditorPanel({
   siteConfig,
   defaultConfig,
   onUpdateConfig,
   pieces,
-  onUpdatePieces,
   onResetPieces,
+  bankSettings,
   language,
   isEditorHost,
   publishedUnlocked,
+  openRequest,
 }: EditorPanelProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'style' | 'content' | 'items' | 'contact'>('style');
-  const [expandedPieceId, setExpandedPieceId] = useState<string | null>(null);
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [activeTab, setActiveTab] = useState<'style' | 'content' | 'items' | 'contact' | 'bank' | 'social'>('items');
   const [visitorPreview, setVisitorPreview] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [socialDraft, setSocialDraft] = useState<SocialLinkItem[]>(
+    () => siteConfig.socialLinks ?? defaultConfig.socialLinks ?? DEFAULT_SOCIAL_LINKS
+  );
+  const [socialSavedFeedback, setSocialSavedFeedback] = useState(false);
+  const [savingSocials, setSavingSocials] = useState(false);
+  const [socialSyncError, setSocialSyncError] = useState<string | null>(null);
+  const [adminUser, setAdminUser] = useState<User | null>(() => auth.currentUser);
 
-  const [newPiece, setNewPiece] = useState({
-    title: '',
-    subtitle: '',
-    originCity: 'Fès',
-    category: 'fez' as Exclude<PotteryCategory, 'all'>,
-    description: '',
-    image: pieces[0]?.image || '',
-    variantLabel: 'Standard · 30 cm',
-    dimensions: 'H 30 cm × Ø 20 cm',
-    priceEur: 110,
-  });
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setAdminUser(u);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    setSocialDraft(
+      siteConfig.socialLinks ?? defaultConfig.socialLinks ?? DEFAULT_SOCIAL_LINKS
+    );
+  }, [siteConfig.socialLinks, defaultConfig.socialLinks]);
+
+  useEffect(() => {
+    if (openRequest) {
+      setVisitorPreview(false);
+      setActiveTab(openRequest.tab);
+      setDrawerOpen(true);
+    }
+  }, [openRequest]);
 
   // Visibility Rule:
   // - On editor/dev host (`isEditorHost`): ALWAYS shown while working on the website!
@@ -179,127 +185,8 @@ export function EditorPanel({
     }
   };
 
-  const handlePieceImageUpload = (pieceId: string, e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      readFileAsDataUrl(file, (url) => {
-        onUpdatePieces(
-          pieces.map((p) => (p.id === pieceId ? { ...p, image: url } : p))
-        );
-        showToast('Photo de l’article mise à jour');
-      });
-    }
-  };
-
-  const handleNewPieceImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      readFileAsDataUrl(file, (url) => setNewPiece((prev) => ({ ...prev, image: url })));
-    }
-  };
-
-  const handleAddPiece = (e: FormEvent) => {
-    e.preventDefault();
-    if (!newPiece.title.trim()) return;
-    const id = `custom-piece-${Date.now()}`;
-    const created: PotteryPiece = {
-      id,
-      slug: id,
-      category: newPiece.category,
-      image: newPiece.image || pieces[0]?.image || siteConfig.heroImageUrl,
-      accentHex: siteConfig.primaryColor || '#163B70',
-      originCity: newPiece.originCity.trim() || 'Maroc',
-      clayType: makeLocalized('Argile naturelle façonnée à la main'),
-      technique: makeLocalized('Artisanat marocain authentique'),
-      motifName: makeLocalized('Motif géométrique traditionnel'),
-      title: makeLocalized(newPiece.title.trim()),
-      subtitle: makeLocalized(
-        newPiece.subtitle.trim() || 'Pièce artisanale marocaine'
-      ),
-      description: makeLocalized(
-        newPiece.description.trim() ||
-          'Création authentique tournée et décorée à la main par nos maîtres potiers.'
-      ),
-      craftStory: makeLocalized('Cuisson lente au four traditionnel marocain.'),
-      inStock: true,
-      editionNote: makeLocalized('Pièce d’atelier'),
-      variants: [
-        {
-          id: `${id}-std`,
-          label: makeLocalized(newPiece.variantLabel.trim() || 'Standard'),
-          dimensions: newPiece.dimensions.trim() || '30 cm',
-          priceEur: Number(newPiece.priceEur) || 95,
-          swatchHex: siteConfig.primaryColor || '#163B70',
-        },
-      ],
-    };
-
-    onUpdatePieces([created, ...pieces]);
-    setExpandedPieceId(created.id);
-    setShowAddForm(false);
-    setNewPiece({
-      title: '',
-      subtitle: '',
-      originCity: 'Fès',
-      category: 'fez',
-      description: '',
-      image: pieces[0]?.image || '',
-      variantLabel: 'Standard · 30 cm',
-      dimensions: 'H 30 cm × Ø 20 cm',
-      priceEur: 110,
-    });
-    showToast('Nouvel article ajouté');
-  };
-
-  const handleDeletePiece = (pieceId: string) => {
-    onUpdatePieces(pieces.filter((p) => p.id !== pieceId));
-    showToast('Article supprimé');
-  };
-
-  const handlePieceFieldUpdate = (
-    pieceId: string,
-    field: 'title' | 'subtitle' | 'description',
-    value: string
-  ) => {
-    onUpdatePieces(
-      pieces.map((p) =>
-        p.id === pieceId
-          ? { ...p, [field]: updateLocalized(p[field], language, value) }
-          : p
-      )
-    );
-  };
-
-  const handlePieceSimpleUpdate = (
-    pieceId: string,
-    field: 'originCity' | 'image' | 'category',
-    value: string
-  ) => {
-    onUpdatePieces(
-      pieces.map((p) => (p.id === pieceId ? { ...p, [field]: value } : p))
-    );
-  };
-
-  const handleVariantPriceUpdate = (
-    pieceId: string,
-    variantId: string,
-    priceValue: string
-  ) => {
-    const num = Number(priceValue);
-    if (Number.isNaN(num) || num <= 0) return;
-    onUpdatePieces(
-      pieces.map((p) =>
-        p.id === pieceId
-          ? {
-              ...p,
-              variants: p.variants.map((v) =>
-                v.id === variantId ? { ...v, priceEur: num } : v
-              ),
-            }
-          : p
-      )
-    );
-  };
+  const handlePieceImageUpload = () => {};
+  void handlePieceImageUpload;
 
   const handleExportSiteJson = () => {
     const payload = {
@@ -328,13 +215,16 @@ export function EditorPanel({
         if (typeof reader.result !== 'string') return;
         const parsed = JSON.parse(reader.result) as {
           siteConfig?: Partial<SiteConfig>;
-          pieces?: PotteryPiece[];
         };
         if (parsed.siteConfig) {
-          onUpdateConfig({ ...defaultConfig, ...parsed.siteConfig, isPublished: false });
-        }
-        if (Array.isArray(parsed.pieces) && parsed.pieces.length > 0) {
-          onUpdatePieces(parsed.pieces);
+          onUpdateConfig({
+            ...defaultConfig,
+            ...parsed.siteConfig,
+            socialLinks: Array.isArray(parsed.siteConfig.socialLinks)
+              ? parsed.siteConfig.socialLinks
+              : defaultConfig.socialLinks,
+            isPublished: false,
+          });
         }
         showToast('Configuration importée');
       } catch {
@@ -347,7 +237,7 @@ export function EditorPanel({
   const handleResetAll = () => {
     onUpdateConfig({ ...defaultConfig, isPublished: false });
     onResetPieces();
-    showToast('Site réinitialisé par défaut');
+    showToast('Style du site réinitialisé par défaut');
   };
 
   // Compact restore bar if user temporarily clicked "Aperçu visiteur" inside editor
@@ -405,21 +295,23 @@ export function EditorPanel({
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl h-full bg-white border-e border-[#E4DFD5] flex flex-col justify-between shadow-2xl"
+            className={`w-full ${
+              activeTab === 'bank' || activeTab === 'items' ? 'max-w-2xl' : 'max-w-xl'
+            } h-full bg-white border-e border-[#E4DFD5] flex flex-col justify-between shadow-2xl transition-[max-width] duration-200`}
           >
             {/* Studio Header */}
             <div className="px-6 py-4 border-b border-[#E4DFD5] flex items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="font-display text-xl font-bold text-[#1A1917]">
-                    Studio · Mode Édition
+                    Studio · Admin & Édition
                   </h2>
                   <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#FAF8F4] border border-[#E4DFD5] text-[#5C5852]">
                     {isEditorHost ? 'Éditeur actif · Masqué une fois publié' : 'Session déverrouillée'}
                   </span>
                 </div>
                 <p className="text-xs text-[#5C5852] mt-0.5">
-                  Personnalisez couleurs, polices, textes, images et articles en temps réel.
+                  Gérez produits, variations couleur, commandes, banque et identité du site.
                 </p>
               </div>
               <button
@@ -432,61 +324,89 @@ export function EditorPanel({
               </button>
             </div>
 
-            {/* 4 Professional Studio Navigation Tabs */}
-            <div className="px-6 py-2.5 border-b border-[#E4DFD5] grid grid-cols-4 gap-1.5 bg-[#FAF8F4]">
-              <button
-                type="button"
-                onClick={() => setActiveTab('style')}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                  activeTab === 'style'
-                    ? 'text-white shadow-xs'
-                    : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
-                }`}
-                style={activeTab === 'style' ? { backgroundColor: siteConfig.primaryColor } : undefined}
-              >
-                <Palette className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Couleurs</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('content')}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                  activeTab === 'content'
-                    ? 'text-white shadow-xs'
-                    : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
-                }`}
-                style={activeTab === 'content' ? { backgroundColor: siteConfig.primaryColor } : undefined}
-              >
-                <Type className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Images & Textes</span>
-              </button>
-
+            {/* 6 Professional Studio Navigation Tabs */}
+            <div className="px-4 sm:px-6 py-2.5 border-b border-[#E4DFD5] grid grid-cols-3 sm:grid-cols-6 gap-1.5 bg-[#FAF8F4]">
               <button
                 type="button"
                 onClick={() => setActiveTab('items')}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap tabular-nums ${
+                className={`inline-flex items-center justify-center gap-1 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap tabular-nums ${
                   activeTab === 'items'
                     ? 'text-white shadow-xs'
                     : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
                 }`}
                 style={activeTab === 'items' ? { backgroundColor: siteConfig.primaryColor } : undefined}
               >
-                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Articles ({pieces.length})</span>
+                <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Produits ({pieces.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('bank')}
+                className={`inline-flex items-center justify-center gap-1 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  activeTab === 'bank'
+                    ? 'text-white shadow-xs'
+                    : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
+                }`}
+                style={activeTab === 'bank' ? { backgroundColor: siteConfig.primaryColor } : undefined}
+              >
+                <Building2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Commandes</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('social')}
+                className={`inline-flex items-center justify-center gap-1 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  activeTab === 'social'
+                    ? 'text-white shadow-xs'
+                    : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
+                }`}
+                style={activeTab === 'social' ? { backgroundColor: siteConfig.primaryColor } : undefined}
+              >
+                <Share2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Réseaux</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('style')}
+                className={`inline-flex items-center justify-center gap-1 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  activeTab === 'style'
+                    ? 'text-white shadow-xs'
+                    : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
+                }`}
+                style={activeTab === 'style' ? { backgroundColor: siteConfig.primaryColor } : undefined}
+              >
+                <Palette className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Couleurs</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('content')}
+                className={`inline-flex items-center justify-center gap-1 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  activeTab === 'content'
+                    ? 'text-white shadow-xs'
+                    : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
+                }`}
+                style={activeTab === 'content' ? { backgroundColor: siteConfig.primaryColor } : undefined}
+              >
+                <Type className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Textes</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('contact')}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center justify-center gap-1 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                   activeTab === 'contact'
                     ? 'text-white shadow-xs'
                     : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
                 }`}
                 style={activeTab === 'contact' ? { backgroundColor: siteConfig.primaryColor } : undefined}
               >
-                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                <Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Contact</span>
               </button>
             </div>
@@ -937,353 +857,13 @@ export function EditorPanel({
                 </>
               )}
 
-              {/* TAB 3: FULL ARTICLES & IMAGES CRUD */}
+              {/* TAB 3: FIRESTORE PRODUCTS & COLOR VARIATIONS MANAGER */}
               {activeTab === 'items' && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1A1917]">
-                      Gérer les articles & photos
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddForm((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white rounded-lg transition-opacity hover:opacity-90"
-                      style={{ backgroundColor: siteConfig.accentColor }}
-                    >
-                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Ajouter un article</span>
-                    </button>
-                  </div>
-
-                  {/* ADD NEW ARTICLE FORM */}
-                  {showAddForm && (
-                    <form
-                      onSubmit={handleAddPiece}
-                      className="p-4 bg-[#FAF8F4] border border-[#E4DFD5] rounded-xl space-y-3"
-                    >
-                      <p className="text-xs font-semibold text-[#1A1917]">
-                        Nouvelle pièce artisanale
-                      </p>
-
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <input
-                          type="text"
-                          required
-                          value={newPiece.title}
-                          onChange={(e) =>
-                            setNewPiece({ ...newPiece, title: e.target.value })
-                          }
-                          placeholder="Nom de la pièce *"
-                          className="col-span-2 px-3 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg"
-                        />
-                        <input
-                          type="text"
-                          value={newPiece.originCity}
-                          onChange={(e) =>
-                            setNewPiece({ ...newPiece, originCity: e.target.value })
-                          }
-                          placeholder="Ville d’origine (ex. Fès)"
-                          className="px-3 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg"
-                        />
-                        <select
-                          value={newPiece.category}
-                          onChange={(e) =>
-                            setNewPiece({
-                              ...newPiece,
-                              category: e.target.value as Exclude<PotteryCategory, 'all'>,
-                            })
-                          }
-                          className="px-3 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg"
-                        >
-                          {CATEGORIES.map((c) => (
-                            <option key={c.value} value={c.value}>
-                              {c.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <input
-                        type="text"
-                        value={newPiece.subtitle}
-                        onChange={(e) =>
-                          setNewPiece({ ...newPiece, subtitle: e.target.value })
-                        }
-                        placeholder="Sous-titre court"
-                        className="w-full px-3 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg"
-                      />
-
-                      <textarea
-                        rows={2}
-                        value={newPiece.description}
-                        onChange={(e) =>
-                          setNewPiece({ ...newPiece, description: e.target.value })
-                        }
-                        placeholder="Description de la pièce..."
-                        className="w-full px-3 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg"
-                      />
-
-                      <div className="grid grid-cols-3 gap-2">
-                        <input
-                          type="text"
-                          value={newPiece.variantLabel}
-                          onChange={(e) =>
-                            setNewPiece({ ...newPiece, variantLabel: e.target.value })
-                          }
-                          placeholder="Format"
-                          className="px-2.5 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg"
-                        />
-                        <input
-                          type="text"
-                          value={newPiece.dimensions}
-                          onChange={(e) =>
-                            setNewPiece({ ...newPiece, dimensions: e.target.value })
-                          }
-                          placeholder="Dimensions"
-                          className="px-2.5 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg"
-                        />
-                        <input
-                          type="number"
-                          min={1}
-                          required
-                          value={newPiece.priceEur}
-                          onChange={(e) =>
-                            setNewPiece({
-                              ...newPiece,
-                              priceEur: Number(e.target.value) || 1,
-                            })
-                          }
-                          placeholder="Prix €"
-                          className="px-2.5 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg tabular-nums"
-                        />
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-[#E4DFD5] rounded-lg cursor-pointer hover:border-[#163B70]">
-                          <Upload className="w-3.5 h-3.5 text-[#163B70]" aria-hidden="true" />
-                          <span>Importer photo</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleNewPieceImageUpload}
-                            className="sr-only"
-                          />
-                        </label>
-                        <input
-                          type="text"
-                          value={newPiece.image}
-                          onChange={(e) =>
-                            setNewPiece({ ...newPiece, image: e.target.value })
-                          }
-                          placeholder="Ou coller URL de l’image"
-                          className="flex-1 px-2.5 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg"
-                        />
-                      </div>
-
-                      <div className="flex justify-end gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setShowAddForm(false)}
-                          className="px-3 py-1.5 text-xs text-[#5C5852] hover:text-[#1A1917]"
-                        >
-                          Annuler
-                        </button>
-                        <button
-                          type="submit"
-                          className="px-4 py-1.5 text-xs font-semibold text-white rounded-lg hover:opacity-90"
-                          style={{ backgroundColor: siteConfig.primaryColor }}
-                        >
-                          Enregistrer l’article
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
-                  {/* EXISTING ARTICLES LIST */}
-                  <div className="space-y-2.5">
-                    {pieces.map((piece) => {
-                      const isExpanded = expandedPieceId === piece.id;
-                      return (
-                        <div
-                          key={piece.id}
-                          className="bg-[#FAF8F4] border border-[#E4DFD5] rounded-lg overflow-hidden"
-                        >
-                          <div className="p-3 flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <img
-                                src={piece.image}
-                                alt={piece.title[language]}
-                                className="w-11 h-11 rounded object-cover border border-[#E4DFD5] shrink-0"
-                              />
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-[#1A1917] truncate">
-                                  {piece.title[language]}
-                                </p>
-                                <p className="text-[11px] text-[#5C5852] tabular-nums">
-                                  {piece.originCity} · €{piece.variants[0]?.priceEur}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setExpandedPieceId(isExpanded ? null : piece.id)
-                                }
-                                aria-label="Modifier"
-                                className="p-2 text-xs text-[#1A1917] bg-white border border-[#E4DFD5] rounded-md hover:border-[#163B70]"
-                              >
-                                {isExpanded ? (
-                                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                                ) : (
-                                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeletePiece(piece.id)}
-                                aria-label="Supprimer l’article"
-                                title="Supprimer l’article"
-                                className="p-2 text-xs text-[#B5482A] bg-white border border-[#E4DFD5] rounded-md hover:border-[#B5482A]"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              </button>
-                            </div>
-                          </div>
-
-                          {isExpanded && (
-                            <div className="px-3 pb-3 pt-2.5 border-t border-[#E4DFD5] space-y-2.5 bg-white">
-                              <div className="flex items-center gap-2">
-                                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-[#FAF8F4] border border-[#E4DFD5] rounded cursor-pointer hover:border-[#163B70] shrink-0">
-                                  <Upload className="w-3 h-3 text-[#163B70]" aria-hidden="true" />
-                                  <span>Photo</span>
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={(e) => handlePieceImageUpload(piece.id, e)}
-                                    className="sr-only"
-                                  />
-                                </label>
-                                <input
-                                  type="text"
-                                  value={piece.image}
-                                  onChange={(e) =>
-                                    handlePieceSimpleUpdate(
-                                      piece.id,
-                                      'image',
-                                      e.target.value
-                                    )
-                                  }
-                                  placeholder="URL de l’image"
-                                  className="flex-1 px-2.5 py-1.5 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded"
-                                />
-                              </div>
-
-                              <div className="grid grid-cols-2 gap-2">
-                                <input
-                                  type="text"
-                                  value={piece.title[language]}
-                                  onChange={(e) =>
-                                    handlePieceFieldUpdate(
-                                      piece.id,
-                                      'title',
-                                      e.target.value
-                                    )
-                                  }
-                                  placeholder="Titre"
-                                  className="px-2.5 py-1.5 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded"
-                                />
-                                <input
-                                  type="text"
-                                  value={piece.originCity}
-                                  onChange={(e) =>
-                                    handlePieceSimpleUpdate(
-                                      piece.id,
-                                      'originCity',
-                                      e.target.value
-                                    )
-                                  }
-                                  placeholder="Ville"
-                                  className="px-2.5 py-1.5 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded"
-                                />
-                              </div>
-
-                              <select
-                                value={piece.category}
-                                onChange={(e) =>
-                                  handlePieceSimpleUpdate(
-                                    piece.id,
-                                    'category',
-                                    e.target.value
-                                  )
-                                }
-                                className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded"
-                              >
-                                {CATEGORIES.map((c) => (
-                                  <option key={c.value} value={c.value}>
-                                    {c.label}
-                                  </option>
-                                ))}
-                              </select>
-
-                              <input
-                                type="text"
-                                value={piece.subtitle[language]}
-                                onChange={(e) =>
-                                  handlePieceFieldUpdate(
-                                    piece.id,
-                                    'subtitle',
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="Sous-titre"
-                                className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded"
-                              />
-
-                              <textarea
-                                rows={2}
-                                value={piece.description[language]}
-                                onChange={(e) =>
-                                  handlePieceFieldUpdate(
-                                    piece.id,
-                                    'description',
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="Description"
-                                className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded"
-                              />
-
-                              <div className="grid grid-cols-2 gap-2">
-                                {piece.variants.map((variant) => (
-                                  <label key={variant.id} className="block">
-                                    <span className="block text-[11px] text-[#5C5852] truncate">
-                                      Prix · {variant.label[language]} (€)
-                                    </span>
-                                    <input
-                                      type="number"
-                                      min={1}
-                                      value={variant.priceEur}
-                                      onChange={(e) =>
-                                        handleVariantPriceUpdate(
-                                          piece.id,
-                                          variant.id,
-                                          e.target.value
-                                        )
-                                      }
-                                      className="mt-1 w-full px-2.5 py-1.5 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded tabular-nums"
-                                    />
-                                  </label>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                <AdminProductsManager
+                  language={language}
+                  primaryColor={siteConfig.primaryColor}
+                  accentColor={siteConfig.accentColor}
+                />
               )}
 
               {/* TAB 4: CONTACT, HOURS & PORTABLE JSON EXPORT/IMPORT */}
@@ -1386,6 +966,406 @@ export function EditorPanel({
                     </div>
                   </div>
                 </div>
+              )}
+
+              {/* TAB 5: SOCIAL MEDIA ICONS MANAGER */}
+              {activeTab === 'social' && (() => {
+                const savedSocials: SocialLinkItem[] =
+                  siteConfig.socialLinks ?? defaultConfig.socialLinks ?? DEFAULT_SOCIAL_LINKS;
+                const hasUnsavedSocials =
+                  JSON.stringify(socialDraft) !== JSON.stringify(savedSocials);
+                const adminReady = isAuthorizedAdmin(adminUser);
+
+                const commitSocialChanges = async (
+                  nextList: SocialLinkItem[] = socialDraft,
+                  message = 'Réseaux sociaux enregistrés et publiés sur le site'
+                ) => {
+                  setSocialSyncError(null);
+                  setSavingSocials(true);
+                  const normalized = nextList.map((item) => {
+                    const cleanHref = normalizeSocialHref(item.url || '');
+                    return {
+                      ...item,
+                      label: item.label.trim() || item.platform,
+                      url: cleanHref || item.url.trim(),
+                    };
+                  });
+
+                  setSocialDraft(normalized);
+                  onUpdateConfig({
+                    ...siteConfig,
+                    socialLinks: normalized,
+                  });
+
+                  try {
+                    let activeUser = auth.currentUser;
+                    if (!isAuthorizedAdmin(activeUser)) {
+                      const cred = await signInWithPopup(auth, googleProvider);
+                      if (!isAuthorizedAdmin(cred.user)) {
+                        await signOut(auth);
+                        setSocialSyncError(
+                          `Enregistré localement uniquement. Connectez-vous avec ${PRIMARY_ADMIN_EMAIL} pour publier sur le site.`
+                        );
+                        return;
+                      }
+                      activeUser = cred.user;
+                      setAdminUser(cred.user);
+                    }
+
+                    const persisted = await savePublicSocialLinks(
+                      normalized,
+                      activeUser?.email || PRIMARY_ADMIN_EMAIL
+                    );
+                    setSocialDraft(persisted);
+                    onUpdateConfig({
+                      ...siteConfig,
+                      socialLinks: persisted,
+                    });
+                    setSocialSavedFeedback(true);
+                    window.setTimeout(() => setSocialSavedFeedback(false), 2400);
+                    showToast(message);
+                  } catch (err) {
+                    const errMsg =
+                      err instanceof Error ? err.message : 'Synchronisation cloud annulée';
+                    setSocialSyncError(
+                      `Enregistré localement, mais non publié sur le site (${errMsg}).`
+                    );
+                  } finally {
+                    setSavingSocials(false);
+                  }
+                };
+
+                const handleAdminConnectAndSync = async () => {
+                  await commitSocialChanges(
+                    socialDraft,
+                    'Réseaux sociaux synchronisés sur votre site public'
+                  );
+                };
+
+                const updateSocialDraftItem = (
+                  id: string,
+                  patch: Partial<SocialLinkItem>
+                ) => {
+                  setSocialDraft((prev) =>
+                    prev.map((item) =>
+                      item.id === id ? { ...item, ...patch } : item
+                    )
+                  );
+                };
+
+                const handleAddSocial = () => {
+                  const nextItem: SocialLinkItem = {
+                    id: `social-${Date.now().toString(36)}`,
+                    platform: 'tiktok',
+                    label: 'TikTok',
+                    url: 'https://www.tiktok.com/@',
+                    enabled: true,
+                  };
+                  setSocialDraft((prev) => [...prev, nextItem]);
+                };
+
+                const handleRemoveSocial = (id: string) => {
+                  setSocialDraft((prev) => prev.filter((item) => item.id !== id));
+                };
+
+                return (
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1A1917] flex items-center gap-1.5">
+                          <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Icônes Réseaux Sociaux (Pied de page)</span>
+                        </h3>
+                        <p className="text-[11px] text-[#5C5852] mt-0.5">
+                          Modifiez les liens, changez d’icône, puis cliquez sur Enregistrer.
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleAddSocial}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#1A1917] bg-[#FAF8F4] border border-[#E4DFD5] hover:border-[#163B70] rounded-lg"
+                        >
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Ajouter</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={savingSocials}
+                          onClick={() => void commitSocialChanges()}
+                          title="Enregistrer et publier les réseaux sociaux"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white rounded-lg hover:opacity-90 transition-opacity disabled:opacity-60"
+                          style={{
+                            backgroundColor: hasUnsavedSocials
+                              ? siteConfig.primaryColor
+                              : siteConfig.accentColor,
+                          }}
+                        >
+                          {socialSavedFeedback && !hasUnsavedSocials ? (
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                          <span>
+                            {savingSocials
+                              ? 'Enregistrement...'
+                              : socialSavedFeedback && !hasUnsavedSocials
+                                ? 'Enregistré'
+                                : 'Enregistrer'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {adminReady ? (
+                      <div className="px-3 py-2 rounded-lg bg-[#FAF8F4] border border-[#1D5C42]/30 flex items-center gap-2 text-[11px] text-[#1D5C42]">
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          Synchronisé en direct avec votre site public ({adminUser?.email})
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="px-3 py-2.5 rounded-lg bg-[#FAF8F4] border border-[#E4DFD5] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C5852]">
+                        <span>
+                          Connectez-vous avec Google ({PRIMARY_ADMIN_EMAIL}) pour appliquer vos liens sur le site publié.
+                        </span>
+                        <button
+                          type="button"
+                          disabled={savingSocials}
+                          onClick={() => void handleAdminConnectAndSync()}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white rounded-md hover:opacity-90 shrink-0"
+                          style={{ backgroundColor: siteConfig.primaryColor }}
+                        >
+                          <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Connecter & Publier</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {socialSyncError && (
+                      <div className="px-3 py-2 rounded-lg bg-[#FFF4F2] border border-[#B5482A]/35 text-xs text-[#B5482A]">
+                        {socialSyncError}
+                      </div>
+                    )}
+
+                    {hasUnsavedSocials && (
+                      <div className="px-3 py-2 rounded-lg bg-[#FFF8EB] border border-[#C2841F]/40 flex items-center justify-between gap-2 text-xs text-[#7A500B]">
+                        <span>Modifications non enregistrées</span>
+                        <button
+                          type="button"
+                          disabled={savingSocials}
+                          onClick={() => void commitSocialChanges()}
+                          className="inline-flex items-center gap-1 font-semibold underline hover:no-underline shrink-0"
+                        >
+                          <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Enregistrer</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {socialDraft.length === 0 ? (
+                      <div className="p-5 bg-[#FAF8F4] border border-[#E4DFD5] rounded-xl text-center space-y-2.5">
+                        <p className="text-xs text-[#5C5852]">
+                          Aucune icône de réseau social configurée.
+                        </p>
+                        <div className="flex items-center justify-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setSocialDraft(DEFAULT_SOCIAL_LINKS)}
+                            className="text-xs font-semibold text-[#163B70] hover:underline"
+                          >
+                            Restaurer les icônes par défaut
+                          </button>
+                          {hasUnsavedSocials && (
+                            <button
+                              type="button"
+                              disabled={savingSocials}
+                              onClick={() => void commitSocialChanges([])}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white rounded-lg disabled:opacity-60"
+                              style={{ backgroundColor: siteConfig.primaryColor }}
+                            >
+                              <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Enregistrer</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {socialDraft.map((item) => {
+                          const savedMatch = savedSocials.find((s) => s.id === item.id);
+                          const isItemDirty =
+                            !savedMatch ||
+                            savedMatch.platform !== item.platform ||
+                            savedMatch.label !== item.label ||
+                            savedMatch.url !== item.url ||
+                            savedMatch.enabled !== item.enabled;
+
+                          return (
+                            <div
+                              key={item.id}
+                              className={`p-3 rounded-xl border space-y-2 transition-colors ${
+                                isItemDirty
+                                  ? 'bg-[#FFFDF7] border-[#C2841F]/60'
+                                  : item.enabled
+                                    ? 'bg-[#FAF8F4] border-[#E4DFD5]'
+                                    : 'bg-white border-[#E4DFD5]/70 opacity-65'
+                              }`}
+                            >
+                              <div className="flex items-center gap-1.5 sm:gap-2">
+                                <span className="w-9 h-9 rounded-lg bg-white border border-[#E4DFD5] text-[#1A1917] flex items-center justify-center shrink-0">
+                                  <SocialPlatformIcon platform={item.platform} />
+                                </span>
+
+                                <select
+                                  value={item.platform}
+                                  onChange={(e) => {
+                                    const nextPlatform = e.target.value as SocialPlatform;
+                                    const opt = SOCIAL_PLATFORM_OPTIONS.find(
+                                      (o) => o.platform === nextPlatform
+                                    );
+                                    updateSocialDraftItem(item.id, {
+                                      platform: nextPlatform,
+                                      label: opt ? opt.label : item.label,
+                                    });
+                                  }}
+                                  aria-label="Plateforme"
+                                  className="px-2 py-2 text-xs font-medium bg-white border border-[#E4DFD5] rounded-lg text-[#1A1917]"
+                                >
+                                  {SOCIAL_PLATFORM_OPTIONS.map((opt) => (
+                                    <option key={opt.platform} value={opt.platform}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <input
+                                  type="text"
+                                  value={item.label}
+                                  onChange={(e) =>
+                                    updateSocialDraftItem(item.id, { label: e.target.value })
+                                  }
+                                  placeholder="Nom affiché"
+                                  className="flex-1 min-w-0 px-2.5 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg focus:outline-none focus:border-[#163B70]"
+                                />
+
+                                <button
+                                  type="button"
+                                  disabled={savingSocials}
+                                  onClick={() =>
+                                    void commitSocialChanges(
+                                      socialDraft,
+                                      `Modification enregistrée et publiée (${item.label || item.platform})`
+                                    )
+                                  }
+                                  title="Enregistrer et publier cette modification"
+                                  aria-label={`Enregistrer ${item.label || item.platform}`}
+                                  className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-colors disabled:opacity-60 ${
+                                    isItemDirty
+                                      ? 'text-white border-transparent shadow-xs hover:opacity-90'
+                                      : 'bg-white border-[#E4DFD5] text-[#163B70] hover:border-[#163B70]'
+                                  }`}
+                                  style={
+                                    isItemDirty
+                                      ? { backgroundColor: siteConfig.accentColor }
+                                      : undefined
+                                  }
+                                >
+                                  <Save className="w-4 h-4" aria-hidden="true" />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateSocialDraftItem(item.id, { enabled: !item.enabled })
+                                  }
+                                  title={item.enabled ? 'Masquer cette icône' : 'Afficher cette icône'}
+                                  aria-label={item.enabled ? 'Masquer' : 'Afficher'}
+                                  className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                                    item.enabled
+                                      ? 'bg-white border-[#1D5C42]/40 text-[#1D5C42]'
+                                      : 'bg-[#F2EFE9] border-[#E4DFD5] text-[#5C5852]'
+                                  }`}
+                                >
+                                  {item.enabled ? (
+                                    <Eye className="w-4 h-4" aria-hidden="true" />
+                                  ) : (
+                                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                                  )}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveSocial(item.id)}
+                                  title="Supprimer cette icône"
+                                  aria-label="Supprimer"
+                                  className="w-9 h-9 rounded-lg bg-white border border-[#E4DFD5] text-[#B5482A] hover:border-[#B5482A] flex items-center justify-center shrink-0"
+                                >
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                              </div>
+
+                              <input
+                                type="url"
+                                value={item.url}
+                                onChange={(e) =>
+                                  updateSocialDraftItem(item.id, { url: e.target.value })
+                                }
+                                placeholder="https://..."
+                                className="w-full px-3 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg focus:outline-none focus:border-[#163B70]"
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E4DFD5]">
+                      <button
+                        type="button"
+                        disabled={savingSocials}
+                        onClick={() =>
+                          void commitSocialChanges(
+                            DEFAULT_SOCIAL_LINKS,
+                            'Icônes sociales par défaut restaurées et publiées'
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C5852] hover:text-[#1A1917] disabled:opacity-60"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Restaurer par défaut</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={savingSocials}
+                        onClick={() => void commitSocialChanges()}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white rounded-lg hover:opacity-90 transition-opacity disabled:opacity-60"
+                        style={{ backgroundColor: siteConfig.primaryColor }}
+                      >
+                        <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {savingSocials
+                            ? 'Enregistrement...'
+                            : hasUnsavedSocials
+                              ? 'Enregistrer & publier'
+                              : 'Enregistrer les réseaux sociaux'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* TAB 6: BANK SETTINGS & DIRECT BANK TRANSFER ADMIN DASHBOARD */}
+              {activeTab === 'bank' && (
+                <AdminBankDashboard
+                  bankSettings={bankSettings}
+                  primaryColor={siteConfig.primaryColor}
+                  accentColor={siteConfig.accentColor}
+                />
               )}
             </div>
 

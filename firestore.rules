@@ -1,0 +1,470 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isPrimaryAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'najibsn07@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin()
+        || (
+          isSignedIn()
+          && request.auth.token.email_verified == true
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // Validation Blueprint: Product
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'slug',
+          'category',
+          'image',
+          'accentHex',
+          'originCity',
+          'clayType',
+          'technique',
+          'motifName',
+          'title',
+          'subtitle',
+          'description',
+          'craftStory',
+          'editionNote',
+          'inStock',
+          'isPublished',
+          'sortOrder',
+          'variants',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug',
+          'category',
+          'image',
+          'accentHex',
+          'originCity',
+          'clayType',
+          'technique',
+          'motifName',
+          'title',
+          'subtitle',
+          'description',
+          'craftStory',
+          'editionNote',
+          'inStock',
+          'isPublished',
+          'sortOrder',
+          'variants',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 140
+        && data.category in ['fez', 'tamegroute', 'safi', 'terracotta', 'tableware']
+        && data.image is string && data.image.size() <= 350000
+        && data.accentHex is string && data.accentHex.size() <= 20
+        && data.originCity is string && data.originCity.size() >= 1 && data.originCity.size() <= 120
+        && data.clayType is map
+        && data.technique is map
+        && data.motifName is map
+        && data.title is map
+        && data.subtitle is map
+        && data.description is map
+        && data.craftStory is map
+        && data.editionNote is map
+        && data.inStock is bool
+        && data.isPublished is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.variants is list && data.variants.size() >= 1 && data.variants.size() <= 16
+        && data.variants[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHttpsOrEmpty(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val == '' || (val.size() > 8 && val[0:8] == 'https://'));
+    }
+
+    // Validation Blueprint: BankSettings
+    function isValidBankSettings(data) {
+      return data.keys().hasAll([
+          'bankName',
+          'accountHolderName',
+          'accountNumber',
+          'rib',
+          'iban',
+          'swiftBic',
+          'bankAddress',
+          'acceptedCurrencies',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'bankName',
+          'accountHolderName',
+          'accountNumber',
+          'rib',
+          'iban',
+          'swiftBic',
+          'bankAddress',
+          'acceptedCurrencies',
+          'paypalLink',
+          'paypalEmail',
+          'cardPaymentLink',
+          'cardProviderName',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.bankName is string && data.bankName.size() <= 140
+        && data.accountHolderName is string && data.accountHolderName.size() <= 140
+        && data.accountNumber is string && data.accountNumber.size() <= 80
+        && data.rib is string && data.rib.size() <= 80
+        && data.iban is string && data.iban.size() <= 80
+        && data.swiftBic is string && data.swiftBic.size() <= 40
+        && data.bankAddress is string && data.bankAddress.size() <= 240
+        && data.acceptedCurrencies is list
+        && data.acceptedCurrencies.size() >= 1
+        && data.acceptedCurrencies.size() <= 4
+        && data.acceptedCurrencies.hasOnly(['MAD', 'EUR', 'USD', 'GBP'])
+        && (!('paypalLink' in data) || isValidHttpsOrEmpty(data.paypalLink, 300))
+        && (!('paypalEmail' in data) || (data.paypalEmail is string && data.paypalEmail.size() <= 160))
+        && (!('cardPaymentLink' in data) || isValidHttpsOrEmpty(data.cardPaymentLink, 300))
+        && (!('cardProviderName' in data) || (data.cardProviderName is string && data.cardProviderName.size() <= 100))
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() <= 160;
+    }
+
+    // Validation Blueprint: Order
+    function isValidOrderStatus(status) {
+      return status in [
+        'Awaiting Payment',
+        'Awaiting Bank Transfer Verification',
+        'Payment Confirmed',
+        'Payment Rejected',
+        'Order Processing',
+        'Shipped',
+        'Completed',
+        'Cancelled'
+      ];
+    }
+
+    function isValidCheckoutInitialStatus(status) {
+      return status in ['Awaiting Payment', 'Awaiting Bank Transfer Verification'];
+    }
+
+    function isValidReceipt(receipt) {
+      return receipt is string
+        && receipt.size() <= 650000
+        && (
+          receipt == ''
+          || (
+            receipt.size() > 24
+            && (
+              receipt[0:22] == 'data:image/png;base64,'
+              || receipt[0:23] == 'data:image/jpeg;base64,'
+              || receipt[0:22] == 'data:image/jpg;base64,'
+              || receipt[0:23] == 'data:image/webp;base64,'
+              || receipt[0:28] == 'data:application/pdf;base64,'
+            )
+          )
+        );
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderRef',
+          'paymentMethod',
+          'status',
+          'currency',
+          'subtotalEur',
+          'shippingEur',
+          'totalEur',
+          'amountToTransfer',
+          'customerName',
+          'customerEmail',
+          'customerPhone',
+          'shippingAddress',
+          'cityCountry',
+          'paymentReference',
+          'receiptFileName',
+          'receiptDataUrl',
+          'rejectionReason',
+          'items',
+          'language',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderRef',
+          'paymentMethod',
+          'status',
+          'currency',
+          'subtotalEur',
+          'shippingEur',
+          'totalEur',
+          'amountToTransfer',
+          'customerName',
+          'customerEmail',
+          'customerPhone',
+          'shippingAddress',
+          'cityCountry',
+          'paymentReference',
+          'receiptFileName',
+          'receiptDataUrl',
+          'rejectionReason',
+          'items',
+          'language',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.orderRef is string && data.orderRef.size() >= 4 && data.orderRef.size() <= 64
+        && data.orderRef.matches('^[A-Za-z0-9\\-]+$')
+        && data.paymentMethod in ['paypal', 'card', 'bank_transfer']
+        && isValidOrderStatus(data.status)
+        && data.currency in ['EUR', 'MAD', 'USD', 'GBP']
+        && data.subtotalEur is number && data.subtotalEur > 0 && data.subtotalEur <= 1000000
+        && data.shippingEur is number && data.shippingEur >= 0 && data.shippingEur <= 10000
+        && data.totalEur is number && data.totalEur > 0 && data.totalEur <= 1010000
+        && data.amountToTransfer is number && data.amountToTransfer > 0 && data.amountToTransfer <= 20000000
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 140
+        && data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 160
+        && data.customerPhone is string && data.customerPhone.size() >= 3 && data.customerPhone.size() <= 40
+        && data.shippingAddress is string && data.shippingAddress.size() >= 2 && data.shippingAddress.size() <= 240
+        && data.cityCountry is string && data.cityCountry.size() >= 2 && data.cityCountry.size() <= 140
+        && data.paymentReference is string && data.paymentReference.size() <= 140
+        && data.receiptFileName is string && data.receiptFileName.size() <= 140
+        && isValidReceipt(data.receiptDataUrl)
+        && data.rejectionReason is string && data.rejectionReason.size() <= 300
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
+        && data.items[0] is map
+        && data.language is string && data.language.size() >= 2 && data.language.size() <= 10
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'previousStatus',
+          'newStatus',
+          'actorEmail',
+          'note',
+          'emailSent',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'previousStatus',
+          'newStatus',
+          'actorEmail',
+          'note',
+          'emailSent',
+          'createdAt'
+        ])
+        && isValidOrderStatus(data.previousStatus)
+        && isValidOrderStatus(data.newStatus)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160
+        && data.note is string && data.note.size() <= 300
+        && data.emailSent is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: SiteConfig (public storefront social links)
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll(['socialLinks', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['socialLinks', 'updatedAt', 'updatedBy'])
+        && data.socialLinks is list
+        && data.socialLinks.size() <= 20
+        && (
+          data.socialLinks.size() == 0
+          || (
+            data.socialLinks[0] is map
+            && data.socialLinks[0].keys().hasAll(['id', 'platform', 'label', 'url', 'enabled'])
+            && data.socialLinks[0].keys().hasOnly(['id', 'platform', 'label', 'url', 'enabled'])
+            && data.socialLinks[0].id is string && data.socialLinks[0].id.size() >= 1 && data.socialLinks[0].id.size() <= 80
+            && data.socialLinks[0].platform is string && data.socialLinks[0].platform.size() >= 1 && data.socialLinks[0].platform.size() <= 30
+            && data.socialLinks[0].label is string && data.socialLinks[0].label.size() <= 80
+            && data.socialLinks[0].url is string && data.socialLinks[0].url.size() <= 300
+            && data.socialLinks[0].enabled is bool
+          )
+        )
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() <= 160;
+    }
+
+    // E-Commerce Products Catalog (Published items readable publicly; all mutations strictly Admin)
+    match /products/{productId} {
+      allow get: if isValidId(productId)
+        && ((resource != null && existing().isPublished == true) || isAdmin());
+      allow list: if resource.data.isPublished == true || isPrimaryAdmin();
+      allow create: if isValidId(productId)
+        && isAdmin()
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId)
+        && isAdmin()
+        && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug',
+          'category',
+          'image',
+          'accentHex',
+          'originCity',
+          'clayType',
+          'technique',
+          'motifName',
+          'title',
+          'subtitle',
+          'description',
+          'craftStory',
+          'editionNote',
+          'inStock',
+          'isPublished',
+          'sortOrder',
+          'variants',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Store Bank Configuration (Only bankConfig doc readable for checkout; write strictly Admin)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'bankConfig';
+      allow list: if false;
+      allow create: if isValidId(settingId)
+        && settingId == 'bankConfig'
+        && isAdmin()
+        && isValidBankSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId)
+        && settingId == 'bankConfig'
+        && isAdmin()
+        && isValidBankSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'bankName',
+          'accountHolderName',
+          'accountNumber',
+          'rib',
+          'iban',
+          'swiftBic',
+          'bankAddress',
+          'acceptedCurrencies',
+          'paypalLink',
+          'paypalEmail',
+          'cardPaymentLink',
+          'cardProviderName',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Public Storefront Site Configuration (Social Media Links; read public on 'public', write strictly Admin)
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'public';
+      allow list: if false;
+      allow create: if isValidId(configId)
+        && configId == 'public'
+        && isAdmin()
+        && isValidSiteConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(configId)
+        && configId == 'public'
+        && isAdmin()
+        && isValidSiteConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'socialLinks',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Orders & Private Customer Payment Receipts
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isPrimaryAdmin();
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && isValidCheckoutInitialStatus(incoming().status)
+        && incoming().rejectionReason == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId)
+        && isAdmin()
+        && isValidOrder(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().orderRef == existing().orderRef
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'rejectionReason',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(orderId) && isAdmin();
+
+      // Append-only Audit Trail for Payment Verification & Status Changes
+      match /auditLogs/{logId} {
+        allow get: if isValidId(orderId) && isValidId(logId) && isAdmin();
+        allow list: if isValidId(orderId) && isPrimaryAdmin();
+        allow create: if isValidId(orderId)
+          && isValidId(logId)
+          && isAdmin()
+          && exists(/databases/$(database)/documents/orders/$(orderId))
+          && isValidAuditLog(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(orderId) && isValidId(logId) && isAdmin();
+      }
+    }
+
+    // Authorized Admin Registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isAdmin();
+      allow list: if false;
+      allow create, update: if isValidId(adminUid)
+        && isPrimaryAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(adminUid) && isPrimaryAdmin();
+    }
+  }
+}
