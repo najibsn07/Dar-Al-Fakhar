@@ -28,7 +28,11 @@ service cloud.firestore {
     function isPrimaryAdmin() {
       return isSignedIn()
         && request.auth.token.email_verified == true
-        && request.auth.token.email == 'najibsn07@gmail.com';
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in [
+          'najibsn07@gmail.com',
+          'sweetobeaffiliate@gmail.com'
+        ];
     }
 
     function isAdmin() {
@@ -302,10 +306,116 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    // Validation Blueprint: SiteConfig (public storefront social links)
+    // Validation Blueprint: SiteTheme (optional public storefront appearance & branding)
+    function isValidSiteTheme(theme) {
+      return theme is map
+        && theme.keys().hasAll([
+          'brandName',
+          'brandColor',
+          'primaryColor',
+          'accentColor',
+          'canvasColor',
+          'brandFont',
+          'brandBold',
+          'logoUrl',
+          'heroImageUrl',
+          'workingHours',
+          'phoneDisplay',
+          'whatsappDigits',
+          'locationLine',
+          'heroKickerOverride',
+          'heroTitleOverride',
+          'heroSubtitleOverride',
+          'footerTaglineOverride',
+          'footerAddressOverride'
+        ])
+        && theme.keys().hasOnly([
+          'brandName',
+          'brandColor',
+          'primaryColor',
+          'accentColor',
+          'canvasColor',
+          'brandFont',
+          'brandBold',
+          'logoUrl',
+          'heroImageUrl',
+          'workingHours',
+          'phoneDisplay',
+          'whatsappDigits',
+          'locationLine',
+          'heroKickerOverride',
+          'heroTitleOverride',
+          'heroSubtitleOverride',
+          'footerTaglineOverride',
+          'footerAddressOverride'
+        ])
+        && theme.brandName is string && theme.brandName.size() <= 120
+        && theme.brandColor is string && theme.brandColor.size() <= 30
+        && theme.primaryColor is string && theme.primaryColor.size() <= 30
+        && theme.accentColor is string && theme.accentColor.size() <= 30
+        && theme.canvasColor is string && theme.canvasColor.size() <= 30
+        && theme.brandFont is string && theme.brandFont.size() <= 60
+        && theme.brandBold is bool
+        && theme.logoUrl is string && theme.logoUrl.size() <= 350000
+        && theme.heroImageUrl is string && theme.heroImageUrl.size() <= 350000
+        && theme.workingHours is string && theme.workingHours.size() <= 160
+        && theme.phoneDisplay is string && theme.phoneDisplay.size() <= 60
+        && theme.whatsappDigits is string && theme.whatsappDigits.size() <= 40
+        && theme.locationLine is string && theme.locationLine.size() <= 160
+        && theme.heroKickerOverride is string && theme.heroKickerOverride.size() <= 200
+        && theme.heroTitleOverride is string && theme.heroTitleOverride.size() <= 240
+        && theme.heroSubtitleOverride is string && theme.heroSubtitleOverride.size() <= 600
+        && theme.footerTaglineOverride is string && theme.footerTaglineOverride.size() <= 240
+        && theme.footerAddressOverride is string && theme.footerAddressOverride.size() <= 240;
+    }
+
+    // Validation Blueprint: SiteDonation (optional PayPal donation settings)
+    function isValidSiteDonation(donation) {
+      return donation is map
+        && donation.keys().hasAll([
+          'enabled',
+          'paypalEmail',
+          'paypalLink',
+          'currency',
+          'titleOverride',
+          'subtitleOverride',
+          'presetAmounts'
+        ])
+        && donation.keys().hasOnly([
+          'enabled',
+          'paypalEmail',
+          'paypalLink',
+          'currency',
+          'titleOverride',
+          'subtitleOverride',
+          'presetAmounts'
+        ])
+        && donation.enabled is bool
+        && donation.paypalEmail is string
+        && donation.paypalEmail.size() <= 160
+        && (
+          donation.paypalEmail == ''
+          || (
+            donation.paypalEmail.size() >= 5
+            && donation.paypalEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+          )
+        )
+        && isValidHttpsOrEmpty(donation.paypalLink, 300)
+        && donation.currency in ['EUR', 'USD', 'GBP']
+        && donation.titleOverride is string && donation.titleOverride.size() <= 200
+        && donation.subtitleOverride is string && donation.subtitleOverride.size() <= 600
+        && donation.presetAmounts is list
+        && donation.presetAmounts.size() >= 1
+        && donation.presetAmounts.size() <= 6
+        && donation.presetAmounts[0] is number
+        && donation.presetAmounts[0] > 0
+        && donation.presetAmounts[0] <= 100000;
+    }
+
+    // Validation Blueprint: SiteConfig (public storefront social links + theme + donation)
     function isValidSiteConfig(data) {
       return data.keys().hasAll(['socialLinks', 'updatedAt', 'updatedBy'])
-        && data.keys().hasOnly(['socialLinks', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['socialLinks', 'theme', 'donation', 'updatedAt', 'updatedBy'])
         && data.socialLinks is list
         && data.socialLinks.size() <= 20
         && (
@@ -321,8 +431,72 @@ service cloud.firestore {
             && data.socialLinks[0].enabled is bool
           )
         )
+        && (!('theme' in data) || isValidSiteTheme(data.theme))
+        && (!('donation' in data) || isValidSiteDonation(data.donation))
         && data.updatedAt is timestamp
         && data.updatedBy is string && data.updatedBy.size() <= 160;
+    }
+
+    // Validation Blueprint: NewsletterSubscriber
+    function isValidSubscriber(data) {
+      return data.keys().hasAll(['email', 'language', 'source', 'createdAt'])
+        && data.keys().hasOnly(['email', 'language', 'source', 'createdAt'])
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 160
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.language is string && data.language.size() >= 2 && data.language.size() <= 10
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: Appointment
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'bookingRef',
+          'fullName',
+          'email',
+          'phone',
+          'service',
+          'date',
+          'time',
+          'channel',
+          'notes',
+          'language',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bookingRef',
+          'fullName',
+          'email',
+          'phone',
+          'service',
+          'date',
+          'time',
+          'channel',
+          'notes',
+          'language',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.bookingRef is string && data.bookingRef.size() >= 3 && data.bookingRef.size() <= 32
+        && data.bookingRef.matches('^[A-Za-z0-9\\-]+$')
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 140
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.phone is string && data.phone.size() <= 40
+        && data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 160
+        && data.date is string && data.date.size() >= 4 && data.date.size() <= 20
+        && data.time is string && data.time.size() >= 2 && data.time.size() <= 20
+        && data.channel is string && data.channel.size() >= 1 && data.channel.size() <= 80
+        && data.notes is string && data.notes.size() <= 1000
+        && data.language is string && data.language.size() >= 2 && data.language.size() <= 10
+        && data.status in ['pending', 'confirmed', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     // E-Commerce Products Catalog (Published items readable publicly; all mutations strictly Admin)
@@ -396,7 +570,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Public Storefront Site Configuration (Social Media Links; read public on 'public', write strictly Admin)
+    // Public Storefront Site Configuration (Social Media Links, Theme & Donation; read public on 'public', write strictly Admin)
     match /siteConfig/{configId} {
       allow get: if isValidId(configId) && configId == 'public';
       allow list: if false;
@@ -411,11 +585,46 @@ service cloud.firestore {
         && isValidSiteConfig(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'socialLinks',
+          'theme',
+          'donation',
           'updatedAt',
           'updatedBy'
         ])
         && incoming().updatedAt == request.time;
       allow delete: if false;
+    }
+
+    // Newsletter Subscribers (Public create-only, strictly Admin read/list/delete)
+    match /subscribers/{subscriberId} {
+      allow get: if isValidId(subscriberId) && isAdmin();
+      allow list: if isPrimaryAdmin();
+      allow create: if isValidId(subscriberId)
+        && isValidSubscriber(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(subscriberId) && isAdmin();
+    }
+
+    // Private Customer Appointments (Public create-only as pending; strictly Admin read/list/update/delete)
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isAdmin();
+      allow list: if isPrimaryAdmin();
+      allow create: if isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(appointmentId)
+        && isAdmin()
+        && isValidAppointment(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().bookingRef == existing().bookingRef
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(appointmentId) && isAdmin();
     }
 
     // Orders & Private Customer Payment Receipts

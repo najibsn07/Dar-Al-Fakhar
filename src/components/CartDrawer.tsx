@@ -890,7 +890,10 @@ export function CartDrawer({
                       {t.cart.bankNotConfigured}
                     </div>
                   ) : (
-                    <div className="bg-white border border-[#E4DFD5] rounded-lg divide-y divide-[#E4DFD5] text-xs">
+                    <div
+                      data-allow-copy="true"
+                      className="bg-white border border-[#E4DFD5] rounded-lg divide-y divide-[#E4DFD5] text-xs"
+                    >
                       {bankSettings.bankName.trim() && (
                         <div className="px-3.5 py-2.5 flex justify-between gap-4">
                           <span className="text-[#5C5852]">{t.cart.bankNameLabel}</span>

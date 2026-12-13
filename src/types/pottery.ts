@@ -99,6 +99,18 @@ export interface SocialLinkItem {
   enabled: boolean;
 }
 
+export type DonationCurrency = 'EUR' | 'USD' | 'GBP';
+
+export interface DonationConfig {
+  enabled: boolean;
+  paypalEmail: string;
+  paypalLink: string;
+  currency: DonationCurrency;
+  titleOverride: string;
+  subtitleOverride: string;
+  presetAmounts: number[];
+}
+
 export interface SiteConfig {
   brandName: string;
   logoUrl: string;
@@ -119,6 +131,7 @@ export interface SiteConfig {
   footerTaglineOverride: string;
   footerAddressOverride: string;
   socialLinks?: SocialLinkItem[];
+  donation?: DonationConfig;
   priceOverrides: Record<string, number>;
   isPublished: boolean;
 }
@@ -213,3 +226,31 @@ export interface OrderAuditLog {
   emailSent: boolean;
   createdAt: unknown;
 }
+
+export interface NewsletterSubscriberRecord {
+  id: string;
+  email: string;
+  language: string;
+  source: string;
+  createdAt: unknown;
+}
+
+export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
+
+export interface AppointmentRecord {
+  id: string;
+  bookingRef: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  service: string;
+  date: string;
+  time: string;
+  channel: string;
+  notes: string;
+  language: string;
+  status: AppointmentStatus;
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+

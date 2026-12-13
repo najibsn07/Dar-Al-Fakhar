@@ -67,7 +67,10 @@ export function Header({
           <img
             src={logoUrl}
             alt={brandName}
-            className="w-8 h-8 rounded-md object-cover border border-[#E4DFD5] bg-white shrink-0"
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+            className="w-8 h-8 rounded-md object-cover border border-[#E4DFD5] bg-white shrink-0 select-none"
           />
           <span
             className={`text-xl sm:text-2xl tracking-wide ${

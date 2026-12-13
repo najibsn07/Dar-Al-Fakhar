@@ -54,9 +54,12 @@ export function ResilientImage({
     <img
       src={src}
       alt={alt}
+      draggable={false}
       referrerPolicy="no-referrer"
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
       onError={() => setHasError(true)}
-      className={className}
+      className={`select-none ${className}`}
     />
   );
 }

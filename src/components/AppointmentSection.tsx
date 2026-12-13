@@ -14,11 +14,13 @@ import {
 } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { UIStrings } from '../i18n/translations';
-import { AppointmentBooking, SiteConfig } from '../types/pottery';
+import { createAppointmentBooking } from '../services/appointmentsService';
+import { AppointmentBooking, LanguageCode, SiteConfig } from '../types/pottery';
 
 interface AppointmentSectionProps {
   t: UIStrings;
   siteConfig: SiteConfig;
+  language?: LanguageCode;
 }
 
 const BOOKINGS_STORAGE_KEY = 'dar_al_fakhar_bookings';
@@ -52,10 +54,16 @@ function getInitialBookings(): AppointmentBooking[] {
   return [];
 }
 
-export function AppointmentSection({ t, siteConfig }: AppointmentSectionProps) {
+export function AppointmentSection({
+  t,
+  siteConfig,
+  language = 'fr',
+}: AppointmentSectionProps) {
   const [activeTab, setActiveTab] = useState<'form' | 'bookings'>('form');
   const [bookings, setBookings] = useState<AppointmentBooking[]>(getInitialBookings);
   const [justBooked, setJustBooked] = useState<AppointmentBooking | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const notesInputRef = useRef<HTMLTextAreaElement>(null);
 
   const [formState, setFormState] = useState({
@@ -95,22 +103,52 @@ export function AppointmentSection({ t, siteConfig }: AppointmentSectionProps) {
     `Bonjour ${siteConfig.brandName}, je souhaite obtenir des informations sur vos poteries marocaines.`
   )}`;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const newBooking: AppointmentBooking = {
-      id: `RDV-${Math.floor(1000 + Math.random() * 9000)}`,
-      ...formState,
-      createdAt: new Date().toISOString(),
-    };
-    setBookings((prev) => [newBooking, ...prev]);
-    setJustBooked(newBooking);
-    setFormState((prev) => ({
-      ...prev,
-      fullName: '',
-      email: '',
-      phone: '',
-      notes: '',
-    }));
+    if (submitting) return;
+    setSubmitError(null);
+    setSubmitting(true);
+    const bookingRef = `RDV-${Math.floor(1000 + Math.random() * 9000)}`;
+    const snapshotForm = { ...formState };
+
+    try {
+      await createAppointmentBooking({
+        bookingRef,
+        fullName: snapshotForm.fullName,
+        email: snapshotForm.email,
+        phone: snapshotForm.phone,
+        service: snapshotForm.service,
+        date: snapshotForm.date,
+        time: snapshotForm.time,
+        channel: snapshotForm.channel,
+        notes: snapshotForm.notes,
+        language,
+      });
+
+      const newBooking: AppointmentBooking = {
+        id: bookingRef,
+        ...snapshotForm,
+        createdAt: new Date().toISOString(),
+      };
+      setBookings((prev) => [newBooking, ...prev]);
+      setJustBooked(newBooking);
+      setFormState((prev) => ({
+        ...prev,
+        fullName: '',
+        email: '',
+        phone: '',
+        notes: '',
+      }));
+      window.dispatchEvent(new Event('dar-al-fakhar-appointments-updated'));
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error && err.message.includes('invalide')
+          ? err.message
+          : 'Impossible d’enregistrer ce rendez-vous pour le moment.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleCancelBooking = (id: string) => {
@@ -487,12 +525,17 @@ export function AppointmentSection({ t, siteConfig }: AppointmentSectionProps) {
                   />
                 </div>
 
+                {submitError && (
+                  <p className="text-xs font-medium text-[#B5482A]">{submitError}</p>
+                )}
+
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-[var(--theme-primary)] hover:opacity-90 rounded-lg transition-colors duration-150 min-h-[46px]"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-[var(--theme-primary)] hover:opacity-90 rounded-lg transition-colors duration-150 min-h-[46px] disabled:opacity-60"
                 >
                   <Calendar className="w-4 h-4" aria-hidden="true" />
-                  <span>{t.appointment.submitCta}</span>
+                  <span>{submitting ? 'Enregistrement...' : t.appointment.submitCta}</span>
                 </button>
               </form>
             ) : (

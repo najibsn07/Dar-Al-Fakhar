@@ -41,7 +41,7 @@ export const DEFAULT_SOCIAL_LINKS: SocialLinkItem[] = [
     id: 'social-bluesky',
     platform: 'bluesky',
     label: 'Bluesky',
-    url: 'https://bsky.app/profile/tutofree.bsky.social',
+    url: 'https://bsky.app/profile/digitproduct.bsky.social',
     enabled: true,
   },
   {
@@ -60,7 +60,10 @@ export const DEFAULT_SOCIAL_LINKS: SocialLinkItem[] = [
   },
 ];
 
-export function normalizeSocialHref(rawUrl: string): string {
+export function normalizeSocialHref(
+  rawUrl: string,
+  platform?: SocialPlatform
+): string {
   const trimmed = rawUrl.trim();
   if (!trimmed || trimmed === '#') return '';
   if (/^https?:\/\//i.test(trimmed)) {
@@ -69,14 +72,20 @@ export function normalizeSocialHref(rawUrl: string): string {
   if (/^@[a-zA-Z0-9._-]+\.[a-zA-Z]{2,}$/.test(trimmed)) {
     return `https://bsky.app/profile/${trimmed.slice(1)}`;
   }
+  if (platform === 'bluesky' && /^@[a-zA-Z0-9_-]{2,}$/.test(trimmed)) {
+    return `https://bsky.app/profile/${trimmed.slice(1)}.bsky.social`;
+  }
   if (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(trimmed)) {
     return `https://${trimmed}`;
   }
   return '';
 }
 
-function sanitizeSocialHref(rawUrl: string): string | null {
-  const withProtocol = normalizeSocialHref(rawUrl);
+function sanitizeSocialHref(
+  rawUrl: string,
+  platform?: SocialPlatform
+): string | null {
+  const withProtocol = normalizeSocialHref(rawUrl, platform);
   if (!withProtocol) return null;
   try {
     const parsed = new URL(withProtocol);
@@ -192,7 +201,10 @@ export function SocialLinks({ socialLinks, whatsappDigits, phoneDisplay }: Socia
   const cleanDigits = whatsappDigits.replace(/\D/g, '').replace(/^00/, '');
   const activeSocials = (socialLinks ?? DEFAULT_SOCIAL_LINKS)
     .filter((item) => item.enabled)
-    .map((item) => ({ ...item, safeHref: sanitizeSocialHref(item.url) }))
+    .map((item) => ({
+      ...item,
+      safeHref: sanitizeSocialHref(item.url, item.platform),
+    }))
     .filter((item): item is SocialLinkItem & { safeHref: string } => Boolean(item.safeHref));
 
   return (

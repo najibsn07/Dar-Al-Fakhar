@@ -1,14 +1,18 @@
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
   Building2,
+  Calendar,
   Check,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   FileJson,
+  Heart,
   Image as ImageIcon,
   Layers,
   LogIn,
+  Mail,
   Palette,
   Pencil,
   Phone,
@@ -20,27 +24,41 @@ import {
   Trash2,
   Type,
   Upload,
+  Wallet,
   X,
 } from 'lucide-react';
-import { ChangeEvent, useEffect, useState } from 'react';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import {
   auth,
+  AUTHORIZED_ADMIN_EMAILS,
   googleProvider,
   isAuthorizedAdmin,
   PRIMARY_ADMIN_EMAIL,
 } from '../firebase';
-import { savePublicSocialLinks } from '../services/siteConfigService';
+import {
+  buildPaypalDonationUrl,
+  compressDataUrlIfNeeded,
+  DEFAULT_DONATION_CONFIG,
+  extractPublicDonationConfig,
+  extractPublicSiteTheme,
+  PublicSiteTheme,
+  savePublicSiteConfig,
+} from '../services/siteConfigService';
 import {
   BankSettings,
   BrandFontStyle,
+  DonationConfig,
+  DonationCurrency,
   LanguageCode,
   PotteryPiece,
   SiteConfig,
   SocialLinkItem,
   SocialPlatform,
 } from '../types/pottery';
+import { AdminAppointmentsPanel } from './AdminAppointmentsPanel';
 import { AdminBankDashboard } from './AdminBankDashboard';
 import { AdminProductsManager } from './AdminProductsManager';
+import { AdminSubscribersPanel } from './AdminSubscribersPanel';
 import {
   DEFAULT_SOCIAL_LINKS,
   normalizeSocialHref,
@@ -59,9 +77,29 @@ interface EditorPanelProps {
   isEditorHost: boolean;
   publishedUnlocked: boolean;
   openRequest?: {
-    tab: 'style' | 'content' | 'items' | 'contact' | 'bank' | 'social';
+    tab:
+      | 'style'
+      | 'content'
+      | 'items'
+      | 'contact'
+      | 'bank'
+      | 'social'
+      | 'donation'
+      | 'subscribers'
+      | 'appointments';
     nonce: number;
   } | null;
+  cloudSocialLinks?: SocialLinkItem[] | null;
+  cloudSiteTheme?: PublicSiteTheme | null;
+  cloudDonationConfig?: DonationConfig | null;
+  socialCloudSynced?: boolean;
+  themeCloudSynced?: boolean;
+  donationCloudSynced?: boolean;
+  socialCloudChecked?: boolean;
+  socialCloudError?: string | null;
+  onSocialCloudSyncedChange?: (synced: boolean, links?: SocialLinkItem[]) => void;
+  onThemeCloudSyncedChange?: (synced: boolean, theme?: PublicSiteTheme) => void;
+  onDonationCloudSyncedChange?: (synced: boolean, donation?: DonationConfig) => void;
 }
 
 const PRIMARY_COLOR_PRESETS = [
@@ -106,9 +144,30 @@ export function EditorPanel({
   isEditorHost,
   publishedUnlocked,
   openRequest,
+  cloudSocialLinks = null,
+  cloudSiteTheme = null,
+  cloudDonationConfig = null,
+  socialCloudSynced = false,
+  themeCloudSynced = false,
+  donationCloudSynced = false,
+  socialCloudChecked = false,
+  socialCloudError = null,
+  onSocialCloudSyncedChange,
+  onThemeCloudSyncedChange,
+  onDonationCloudSyncedChange,
 }: EditorPanelProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'style' | 'content' | 'items' | 'contact' | 'bank' | 'social'>('items');
+  const [activeTab, setActiveTab] = useState<
+    | 'style'
+    | 'content'
+    | 'items'
+    | 'contact'
+    | 'bank'
+    | 'social'
+    | 'donation'
+    | 'subscribers'
+    | 'appointments'
+  >('items');
   const [visitorPreview, setVisitorPreview] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [socialDraft, setSocialDraft] = useState<SocialLinkItem[]>(
@@ -117,7 +176,27 @@ export function EditorPanel({
   const [socialSavedFeedback, setSocialSavedFeedback] = useState(false);
   const [savingSocials, setSavingSocials] = useState(false);
   const [socialSyncError, setSocialSyncError] = useState<string | null>(null);
+  const [savingTheme, setSavingTheme] = useState(false);
+  const [themeSavedFeedback, setThemeSavedFeedback] = useState(false);
+  const [themeSyncError, setThemeSyncError] = useState<string | null>(null);
   const [adminUser, setAdminUser] = useState<User | null>(() => auth.currentUser);
+  const autoSyncedRef = useRef(false);
+  const autoThemeSyncedRef = useRef(false);
+  const themeDebounceRef = useRef<number | null>(null);
+
+  const currentTheme = extractPublicSiteTheme(siteConfig);
+  const currentDonation = extractPublicDonationConfig(
+    siteConfig.donation ?? DEFAULT_DONATION_CONFIG
+  );
+  const hasUnsavedTheme =
+    !themeCloudSynced ||
+    !cloudSiteTheme ||
+    JSON.stringify(currentTheme) !== JSON.stringify(cloudSiteTheme);
+  const hasUnsavedDonation =
+    !donationCloudSynced ||
+    !cloudDonationConfig ||
+    JSON.stringify(currentDonation) !== JSON.stringify(cloudDonationConfig);
+  const hasUnsavedCloudState = hasUnsavedTheme || hasUnsavedDonation;
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -131,6 +210,151 @@ export function EditorPanel({
       siteConfig.socialLinks ?? defaultConfig.socialLinks ?? DEFAULT_SOCIAL_LINKS
     );
   }, [siteConfig.socialLinks, defaultConfig.socialLinks]);
+
+  // If the admin already customized social links or theme/colors in localStorage before Firestore sync existed,
+  // automatically publish them to Firestore once signed in and Firestore confirms no cloud config exists yet.
+  useEffect(() => {
+    if (
+      autoSyncedRef.current ||
+      !socialCloudChecked ||
+      socialCloudSynced ||
+      cloudSocialLinks !== null ||
+      !isAuthorizedAdmin(adminUser)
+    ) {
+      return;
+    }
+    const localLinks = siteConfig.socialLinks ?? DEFAULT_SOCIAL_LINKS;
+    if (JSON.stringify(localLinks) === JSON.stringify(DEFAULT_SOCIAL_LINKS)) {
+      return;
+    }
+    autoSyncedRef.current = true;
+    void (async () => {
+      try {
+        const persisted = await savePublicSiteConfig(
+          siteConfig,
+          adminUser?.email || PRIMARY_ADMIN_EMAIL
+        );
+        onSocialCloudSyncedChange?.(true, persisted.socialLinks);
+        onThemeCloudSyncedChange?.(true, persisted.theme);
+        onDonationCloudSyncedChange?.(true, persisted.donation);
+      } catch (err) {
+        setSocialSyncError(
+          err instanceof Error ? err.message : 'Échec de synchronisation automatique.'
+        );
+      }
+    })();
+  }, [
+    adminUser,
+    cloudSocialLinks,
+    onDonationCloudSyncedChange,
+    onSocialCloudSyncedChange,
+    onThemeCloudSyncedChange,
+    siteConfig,
+    socialCloudChecked,
+    socialCloudSynced,
+  ]);
+
+  useEffect(() => {
+    if (
+      autoThemeSyncedRef.current ||
+      !socialCloudChecked ||
+      themeCloudSynced ||
+      cloudSiteTheme !== null ||
+      !isAuthorizedAdmin(adminUser)
+    ) {
+      return;
+    }
+    const defaultTheme = extractPublicSiteTheme(defaultConfig);
+    if (JSON.stringify(currentTheme) === JSON.stringify(defaultTheme)) {
+      return;
+    }
+    autoThemeSyncedRef.current = true;
+    void (async () => {
+      try {
+        const persisted = await savePublicSiteConfig(
+          siteConfig,
+          adminUser?.email || PRIMARY_ADMIN_EMAIL
+        );
+        onThemeCloudSyncedChange?.(true, persisted.theme);
+        onSocialCloudSyncedChange?.(true, persisted.socialLinks);
+        onDonationCloudSyncedChange?.(true, persisted.donation);
+      } catch (err) {
+        setThemeSyncError(
+          err instanceof Error ? err.message : 'Échec de synchronisation du thème.'
+        );
+      }
+    })();
+  }, [
+    adminUser,
+    cloudSiteTheme,
+    currentTheme,
+    defaultConfig,
+    onDonationCloudSyncedChange,
+    onSocialCloudSyncedChange,
+    onThemeCloudSyncedChange,
+    siteConfig,
+    socialCloudChecked,
+    themeCloudSynced,
+  ]);
+
+  // Debounced auto-save to Firestore when signed in as authorized admin so color/text/donation changes publish live
+  useEffect(() => {
+    if (
+      !socialCloudChecked ||
+      !isAuthorizedAdmin(adminUser) ||
+      !hasUnsavedCloudState ||
+      savingTheme
+    ) {
+      return;
+    }
+
+    if (themeDebounceRef.current !== null) {
+      window.clearTimeout(themeDebounceRef.current);
+    }
+
+    themeDebounceRef.current = window.setTimeout(() => {
+      themeDebounceRef.current = null;
+      void (async () => {
+        try {
+          setSavingTheme(true);
+          setThemeSyncError(null);
+          const persisted = await savePublicSiteConfig(
+            {
+              ...siteConfig,
+              socialLinks: siteConfig.socialLinks ?? socialDraft,
+            },
+            adminUser?.email || PRIMARY_ADMIN_EMAIL
+          );
+          onThemeCloudSyncedChange?.(true, persisted.theme);
+          onSocialCloudSyncedChange?.(true, persisted.socialLinks);
+          onDonationCloudSyncedChange?.(true, persisted.donation);
+        } catch (err) {
+          setThemeSyncError(
+            err instanceof Error ? err.message : 'Échec de sauvegarde automatique.'
+          );
+        } finally {
+          setSavingTheme(false);
+        }
+      })();
+    }, 900);
+
+    return () => {
+      if (themeDebounceRef.current !== null) {
+        window.clearTimeout(themeDebounceRef.current);
+        themeDebounceRef.current = null;
+      }
+    };
+  }, [
+    adminUser,
+    hasUnsavedCloudState,
+    onDonationCloudSyncedChange,
+    onSocialCloudSyncedChange,
+    onThemeCloudSyncedChange,
+    savingTheme,
+    siteConfig,
+    socialCloudChecked,
+    socialDraft,
+  ]);
 
   useEffect(() => {
     if (openRequest) {
@@ -155,6 +379,157 @@ export function EditorPanel({
     }, 2200);
   };
 
+  const commitThemeChanges = async (
+    nextConfig: SiteConfig = siteConfig,
+    message = 'Apparence et paramètres publiés sur le site',
+    interactive = true
+  ) => {
+    if (themeDebounceRef.current !== null) {
+      window.clearTimeout(themeDebounceRef.current);
+      themeDebounceRef.current = null;
+    }
+    setThemeSyncError(null);
+    setSavingTheme(true);
+    const mergedConfig: SiteConfig = {
+      ...nextConfig,
+      socialLinks: nextConfig.socialLinks ?? socialDraft,
+    };
+
+    try {
+      let activeUser = auth.currentUser;
+      if (!isAuthorizedAdmin(activeUser)) {
+        if (!interactive) {
+          return;
+        }
+        const cred = await signInWithPopup(auth, googleProvider);
+        if (!isAuthorizedAdmin(cred.user)) {
+          await signOut(auth);
+          setThemeSyncError(
+            `Modifié dans l’aperçu uniquement. Connectez-vous avec ${AUTHORIZED_ADMIN_EMAILS.join(' ou ')} pour publier sur le site.`
+          );
+          return;
+        }
+        activeUser = cred.user;
+        setAdminUser(cred.user);
+      }
+
+      const persisted = await savePublicSiteConfig(
+        mergedConfig,
+        activeUser?.email || PRIMARY_ADMIN_EMAIL
+      );
+      if (
+        persisted.theme.logoUrl !== mergedConfig.logoUrl ||
+        persisted.theme.heroImageUrl !== mergedConfig.heroImageUrl
+      ) {
+        onUpdateConfig({
+          ...mergedConfig,
+          logoUrl: persisted.theme.logoUrl,
+          heroImageUrl: persisted.theme.heroImageUrl,
+          socialLinks: persisted.socialLinks,
+        });
+      }
+      onThemeCloudSyncedChange?.(true, persisted.theme);
+      onSocialCloudSyncedChange?.(true, persisted.socialLinks);
+      onDonationCloudSyncedChange?.(true, persisted.donation);
+      setThemeSavedFeedback(true);
+      window.setTimeout(() => setThemeSavedFeedback(false), 2400);
+      if (message) {
+        showToast(message);
+      }
+    } catch (err) {
+      const errCode =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      const errMsg =
+        errCode === 'auth/popup-blocked'
+          ? 'Fenêtre Google bloquée par le navigateur — autorisez les popups ou ouvrez l’éditeur dans un nouvel onglet.'
+          : errCode === 'auth/popup-closed-by-user'
+            ? 'Connexion Google fermée avant validation.'
+            : err instanceof Error
+              ? err.message
+              : 'Synchronisation cloud annulée';
+      setThemeSyncError(
+        `Enregistré dans cet onglet uniquement, non publié sur le site (${errMsg}).`
+      );
+    } finally {
+      setSavingTheme(false);
+    }
+  };
+
+  const renderThemeCloudControls = () => {
+    const adminReady = isAuthorizedAdmin(adminUser);
+    const allSynced = themeCloudSynced && donationCloudSynced && !hasUnsavedCloudState;
+    return (
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="min-w-0">
+            {adminReady ? (
+              <div
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] ${
+                  allSynced
+                    ? 'bg-[#FAF8F4] border-[#1D5C42]/30 text-[#1D5C42]'
+                    : 'bg-[#FFF8EB] border-[#C2841F]/40 text-[#7A500B]'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {savingTheme
+                    ? 'Publication en cours...'
+                    : allSynced
+                      ? `Publié en direct (${adminUser?.email})`
+                      : 'Modifications locales non encore publiées'}
+                </span>
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#5C5852]">
+                Connectez-vous avec Google ({AUTHORIZED_ADMIN_EMAILS.join(' ou ')}) pour publier ces réglages sur le site.
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            disabled={savingTheme}
+            onClick={() => void commitThemeChanges()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white rounded-lg hover:opacity-90 transition-opacity disabled:opacity-60 shrink-0"
+            style={{
+              backgroundColor:
+                adminReady && allSynced
+                  ? siteConfig.accentColor
+                  : siteConfig.primaryColor,
+            }}
+          >
+            {adminReady ? (
+              themeSavedFeedback && allSynced ? (
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Save className="w-3.5 h-3.5" aria-hidden="true" />
+              )
+            ) : (
+              <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {savingTheme
+                ? 'Publication...'
+                : !adminReady
+                  ? 'Connecter & Publier'
+                  : themeSavedFeedback && allSynced
+                    ? 'Publié'
+                    : 'Enregistrer & publier'}
+            </span>
+          </button>
+        </div>
+
+        {(themeSyncError || socialCloudError) && (
+          <div className="px-3 py-2 rounded-lg bg-[#FFF4F2] border border-[#B5482A]/35 text-xs text-[#B5482A]">
+            {themeSyncError || socialCloudError}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const readFileAsDataUrl = (file: File, callback: (url: string) => void) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -168,9 +543,12 @@ export function EditorPanel({
   const handleLogoUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      readFileAsDataUrl(file, (url) => {
-        onUpdateConfig({ ...siteConfig, logoUrl: url });
-        showToast('Logo mis à jour');
+      readFileAsDataUrl(file, (rawUrl) => {
+        void (async () => {
+          const safeUrl = await compressDataUrlIfNeeded(rawUrl, 240_000, 600);
+          onUpdateConfig({ ...siteConfig, logoUrl: safeUrl });
+          showToast('Logo mis à jour');
+        })();
       });
     }
   };
@@ -178,9 +556,12 @@ export function EditorPanel({
   const handleHeroImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      readFileAsDataUrl(file, (url) => {
-        onUpdateConfig({ ...siteConfig, heroImageUrl: url });
-        showToast('Image bannière mise à jour');
+      readFileAsDataUrl(file, (rawUrl) => {
+        void (async () => {
+          const safeUrl = await compressDataUrlIfNeeded(rawUrl, 260_000, 1200);
+          onUpdateConfig({ ...siteConfig, heroImageUrl: safeUrl });
+          showToast('Image bannière mise à jour');
+        })();
       });
     }
   };
@@ -235,9 +616,18 @@ export function EditorPanel({
   };
 
   const handleResetAll = () => {
-    onUpdateConfig({ ...defaultConfig, isPublished: false });
+    const resetConfig: SiteConfig = { ...defaultConfig, isPublished: false };
+    onUpdateConfig(resetConfig);
     onResetPieces();
-    showToast('Style du site réinitialisé par défaut');
+    if (isAuthorizedAdmin(auth.currentUser)) {
+      void commitThemeChanges(
+        resetConfig,
+        'Style du site réinitialisé et publié par défaut',
+        false
+      );
+    } else {
+      showToast('Style du site réinitialisé par défaut');
+    }
   };
 
   // Compact restore bar if user temporarily clicked "Aperçu visiteur" inside editor
@@ -294,9 +684,15 @@ export function EditorPanel({
           onClick={() => setDrawerOpen(false)}
         >
           <aside
+            data-editor-panel="true"
             onClick={(e) => e.stopPropagation()}
             className={`w-full ${
-              activeTab === 'bank' || activeTab === 'items' ? 'max-w-2xl' : 'max-w-xl'
+              activeTab === 'bank' ||
+              activeTab === 'items' ||
+              activeTab === 'subscribers' ||
+              activeTab === 'appointments'
+                ? 'max-w-2xl'
+                : 'max-w-xl'
             } h-full bg-white border-e border-[#E4DFD5] flex flex-col justify-between shadow-2xl transition-[max-width] duration-200`}
           >
             {/* Studio Header */}
@@ -324,8 +720,8 @@ export function EditorPanel({
               </button>
             </div>
 
-            {/* 6 Professional Studio Navigation Tabs */}
-            <div className="px-4 sm:px-6 py-2.5 border-b border-[#E4DFD5] grid grid-cols-3 sm:grid-cols-6 gap-1.5 bg-[#FAF8F4]">
+            {/* Studio Navigation Tabs */}
+            <div className="px-4 sm:px-6 py-2.5 border-b border-[#E4DFD5] grid grid-cols-3 gap-1.5 bg-[#FAF8F4]">
               <button
                 type="button"
                 onClick={() => setActiveTab('items')}
@@ -352,6 +748,48 @@ export function EditorPanel({
               >
                 <Building2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Commandes</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('subscribers')}
+                className={`inline-flex items-center justify-center gap-1 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  activeTab === 'subscribers'
+                    ? 'text-white shadow-xs'
+                    : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
+                }`}
+                style={activeTab === 'subscribers' ? { backgroundColor: siteConfig.primaryColor } : undefined}
+              >
+                <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Abonnés</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('appointments')}
+                className={`inline-flex items-center justify-center gap-1 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  activeTab === 'appointments'
+                    ? 'text-white shadow-xs'
+                    : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
+                }`}
+                style={activeTab === 'appointments' ? { backgroundColor: siteConfig.primaryColor } : undefined}
+              >
+                <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Rendez-vous</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('donation')}
+                className={`inline-flex items-center justify-center gap-1 px-2 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  activeTab === 'donation'
+                    ? 'text-white shadow-xs'
+                    : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
+                }`}
+                style={activeTab === 'donation' ? { backgroundColor: siteConfig.primaryColor } : undefined}
+              >
+                <Heart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Donation</span>
               </button>
 
               <button
@@ -423,6 +861,10 @@ export function EditorPanel({
               {/* TAB 1: GLOBAL COLORS, BRAND WORDMARK STYLE & TYPOGRAPHY */}
               {activeTab === 'style' && (
                 <>
+                  <div className="p-3 rounded-xl bg-[#FAF8F4] border border-[#E4DFD5]">
+                    {renderThemeCloudControls()}
+                  </div>
+
                   {/* Global Theme Colors */}
                   <div className="space-y-4 pb-5 border-b border-[#E4DFD5]">
                     <div>
@@ -680,6 +1122,9 @@ export function EditorPanel({
                         </label>
                       </div>
                     </div>
+                    <div className="pt-4 border-t border-[#E4DFD5]">
+                      {renderThemeCloudControls()}
+                    </div>
                   </div>
                 </>
               )}
@@ -687,6 +1132,10 @@ export function EditorPanel({
               {/* TAB 2: IMAGES & TEXTS (LOGO, HERO, FOOTER) */}
               {activeTab === 'content' && (
                 <>
+                  <div className="p-3 rounded-xl bg-[#FAF8F4] border border-[#E4DFD5]">
+                    {renderThemeCloudControls()}
+                  </div>
+
                   {/* Logo */}
                   <div className="space-y-3 pb-5 border-b border-[#E4DFD5]">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1A1917]">
@@ -854,6 +1303,10 @@ export function EditorPanel({
                       />
                     </div>
                   </div>
+
+                  <div className="pt-4 border-t border-[#E4DFD5]">
+                    {renderThemeCloudControls()}
+                  </div>
                 </>
               )}
 
@@ -869,6 +1322,10 @@ export function EditorPanel({
               {/* TAB 4: CONTACT, HOURS & PORTABLE JSON EXPORT/IMPORT */}
               {activeTab === 'contact' && (
                 <div className="space-y-5">
+                  <div className="p-3 rounded-xl bg-[#FAF8F4] border border-[#E4DFD5]">
+                    {renderThemeCloudControls()}
+                  </div>
+
                   <div className="space-y-3.5 pb-5 border-b border-[#E4DFD5]">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1A1917]">
                       Horaires & Coordonnées
@@ -965,16 +1422,29 @@ export function EditorPanel({
                       </label>
                     </div>
                   </div>
+
+                  <div className="pt-4 border-t border-[#E4DFD5]">
+                    {renderThemeCloudControls()}
+                  </div>
                 </div>
               )}
 
               {/* TAB 5: SOCIAL MEDIA ICONS MANAGER */}
               {activeTab === 'social' && (() => {
-                const savedSocials: SocialLinkItem[] =
-                  siteConfig.socialLinks ?? defaultConfig.socialLinks ?? DEFAULT_SOCIAL_LINKS;
+                const cloudBaseline: SocialLinkItem[] =
+                  cloudSocialLinks ?? defaultConfig.socialLinks ?? DEFAULT_SOCIAL_LINKS;
                 const hasUnsavedSocials =
-                  JSON.stringify(socialDraft) !== JSON.stringify(savedSocials);
+                  !socialCloudSynced ||
+                  JSON.stringify(socialDraft) !== JSON.stringify(cloudBaseline);
                 const adminReady = isAuthorizedAdmin(adminUser);
+
+                const applyLiveSocialDraft = (nextList: SocialLinkItem[]) => {
+                  setSocialDraft(nextList);
+                  onUpdateConfig({
+                    ...siteConfig,
+                    socialLinks: nextList,
+                  });
+                };
 
                 const commitSocialChanges = async (
                   nextList: SocialLinkItem[] = socialDraft,
@@ -983,7 +1453,7 @@ export function EditorPanel({
                   setSocialSyncError(null);
                   setSavingSocials(true);
                   const normalized = nextList.map((item) => {
-                    const cleanHref = normalizeSocialHref(item.url || '');
+                    const cleanHref = normalizeSocialHref(item.url || '', item.platform);
                     return {
                       ...item,
                       label: item.label.trim() || item.platform,
@@ -991,11 +1461,7 @@ export function EditorPanel({
                     };
                   });
 
-                  setSocialDraft(normalized);
-                  onUpdateConfig({
-                    ...siteConfig,
-                    socialLinks: normalized,
-                  });
+                  applyLiveSocialDraft(normalized);
 
                   try {
                     let activeUser = auth.currentUser;
@@ -1004,7 +1470,7 @@ export function EditorPanel({
                       if (!isAuthorizedAdmin(cred.user)) {
                         await signOut(auth);
                         setSocialSyncError(
-                          `Enregistré localement uniquement. Connectez-vous avec ${PRIMARY_ADMIN_EMAIL} pour publier sur le site.`
+                          `Enregistré dans l’aperçu uniquement. Connectez-vous avec ${AUTHORIZED_ADMIN_EMAILS.join(' ou ')} pour publier sur le site.`
                         );
                         return;
                       }
@@ -1012,23 +1478,35 @@ export function EditorPanel({
                       setAdminUser(cred.user);
                     }
 
-                    const persisted = await savePublicSocialLinks(
-                      normalized,
+                    const persisted = await savePublicSiteConfig(
+                      {
+                        ...siteConfig,
+                        socialLinks: normalized,
+                      },
                       activeUser?.email || PRIMARY_ADMIN_EMAIL
                     );
-                    setSocialDraft(persisted);
-                    onUpdateConfig({
-                      ...siteConfig,
-                      socialLinks: persisted,
-                    });
+                    applyLiveSocialDraft(persisted.socialLinks);
+                    onSocialCloudSyncedChange?.(true, persisted.socialLinks);
+                    onThemeCloudSyncedChange?.(true, persisted.theme);
+                    onDonationCloudSyncedChange?.(true, persisted.donation);
                     setSocialSavedFeedback(true);
                     window.setTimeout(() => setSocialSavedFeedback(false), 2400);
                     showToast(message);
                   } catch (err) {
+                    const errCode =
+                      typeof err === 'object' && err !== null && 'code' in err
+                        ? String((err as { code?: unknown }).code)
+                        : '';
                     const errMsg =
-                      err instanceof Error ? err.message : 'Synchronisation cloud annulée';
+                      errCode === 'auth/popup-blocked'
+                        ? 'Fenêtre Google bloquée par le navigateur — autorisez les popups ou ouvrez l’éditeur dans un nouvel onglet.'
+                        : errCode === 'auth/popup-closed-by-user'
+                          ? 'Connexion Google fermée avant validation.'
+                          : err instanceof Error
+                            ? err.message
+                            : 'Synchronisation cloud annulée';
                     setSocialSyncError(
-                      `Enregistré localement, mais non publié sur le site (${errMsg}).`
+                      `Enregistré dans cet onglet uniquement, non publié sur le site (${errMsg}).`
                     );
                   } finally {
                     setSavingSocials(false);
@@ -1046,11 +1524,10 @@ export function EditorPanel({
                   id: string,
                   patch: Partial<SocialLinkItem>
                 ) => {
-                  setSocialDraft((prev) =>
-                    prev.map((item) =>
-                      item.id === id ? { ...item, ...patch } : item
-                    )
+                  const next = socialDraft.map((item) =>
+                    item.id === id ? { ...item, ...patch } : item
                   );
+                  applyLiveSocialDraft(next);
                 };
 
                 const handleAddSocial = () => {
@@ -1061,11 +1538,11 @@ export function EditorPanel({
                     url: 'https://www.tiktok.com/@',
                     enabled: true,
                   };
-                  setSocialDraft((prev) => [...prev, nextItem]);
+                  applyLiveSocialDraft([...socialDraft, nextItem]);
                 };
 
                 const handleRemoveSocial = (id: string) => {
-                  setSocialDraft((prev) => prev.filter((item) => item.id !== id));
+                  applyLiveSocialDraft(socialDraft.filter((item) => item.id !== id));
                 };
 
                 return (
@@ -1120,16 +1597,37 @@ export function EditorPanel({
                     </div>
 
                     {adminReady ? (
-                      <div className="px-3 py-2 rounded-lg bg-[#FAF8F4] border border-[#1D5C42]/30 flex items-center gap-2 text-[11px] text-[#1D5C42]">
-                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>
-                          Synchronisé en direct avec votre site public ({adminUser?.email})
-                        </span>
+                      <div
+                        className={`px-3 py-2 rounded-lg border flex flex-wrap items-center justify-between gap-2 text-[11px] ${
+                          socialCloudSynced && !hasUnsavedSocials
+                            ? 'bg-[#FAF8F4] border-[#1D5C42]/30 text-[#1D5C42]'
+                            : 'bg-[#FFF8EB] border-[#C2841F]/40 text-[#7A500B]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {socialCloudSynced && !hasUnsavedSocials
+                              ? `Publié en direct (${adminUser?.email})`
+                              : `Connecté (${adminUser?.email}) — cliquez sur Enregistrer pour publier`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await signOut(auth);
+                            setAdminUser(null);
+                            await handleAdminConnectAndSync();
+                          }}
+                          className="text-[11px] font-semibold underline hover:no-underline shrink-0"
+                        >
+                          Changer de compte
+                        </button>
                       </div>
                     ) : (
                       <div className="px-3 py-2.5 rounded-lg bg-[#FAF8F4] border border-[#E4DFD5] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C5852]">
                         <span>
-                          Connectez-vous avec Google ({PRIMARY_ADMIN_EMAIL}) pour appliquer vos liens sur le site publié.
+                          Connectez-vous avec Google ({AUTHORIZED_ADMIN_EMAILS.join(' ou ')}) pour appliquer vos liens sur le site publié.
                         </span>
                         <button
                           type="button"
@@ -1144,9 +1642,9 @@ export function EditorPanel({
                       </div>
                     )}
 
-                    {socialSyncError && (
+                    {(socialSyncError || socialCloudError) && (
                       <div className="px-3 py-2 rounded-lg bg-[#FFF4F2] border border-[#B5482A]/35 text-xs text-[#B5482A]">
-                        {socialSyncError}
+                        {socialSyncError || socialCloudError}
                       </div>
                     )}
 
@@ -1173,7 +1671,7 @@ export function EditorPanel({
                         <div className="flex items-center justify-center gap-3">
                           <button
                             type="button"
-                            onClick={() => setSocialDraft(DEFAULT_SOCIAL_LINKS)}
+                            onClick={() => applyLiveSocialDraft(DEFAULT_SOCIAL_LINKS)}
                             className="text-xs font-semibold text-[#163B70] hover:underline"
                           >
                             Restaurer les icônes par défaut
@@ -1195,8 +1693,9 @@ export function EditorPanel({
                     ) : (
                       <div className="space-y-2.5">
                         {socialDraft.map((item) => {
-                          const savedMatch = savedSocials.find((s) => s.id === item.id);
+                          const savedMatch = cloudBaseline.find((s) => s.id === item.id);
                           const isItemDirty =
+                            !socialCloudSynced ||
                             !savedMatch ||
                             savedMatch.platform !== item.platform ||
                             savedMatch.label !== item.label ||
@@ -1316,9 +1815,42 @@ export function EditorPanel({
                                 placeholder="https://..."
                                 className="w-full px-3 py-2 text-xs bg-white border border-[#E4DFD5] rounded-lg focus:outline-none focus:border-[#163B70]"
                               />
+
+                              {(() => {
+                                const resolvedHref = normalizeSocialHref(
+                                  item.url || '',
+                                  item.platform
+                                );
+                                return resolvedHref ? (
+                                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#5C5852]">
+                                    <span className="truncate">
+                                      Lien actif : {resolvedHref}
+                                    </span>
+                                    <a
+                                      href={resolvedHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-[#163B70] font-semibold hover:underline shrink-0"
+                                    >
+                                      <span>Tester</span>
+                                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                    </a>
+                                  </div>
+                                ) : (
+                                  <p className="text-[11px] text-[#B5482A]">
+                                    Entrez une URL valide (ex: https://bsky.app/profile/...) pour afficher cette icône.
+                                  </p>
+                                );
+                              })()}
                             </div>
                           );
                         })}
+                      </div>
+                    )}
+
+                    {(socialSyncError || socialCloudError) && (
+                      <div className="px-3 py-2 rounded-lg bg-[#FFF4F2] border border-[#B5482A]/35 text-xs text-[#B5482A]">
+                        {socialSyncError || socialCloudError}
                       </div>
                     )}
 
@@ -1349,7 +1881,7 @@ export function EditorPanel({
                         <span>
                           {savingSocials
                             ? 'Enregistrement...'
-                            : hasUnsavedSocials
+                            : hasUnsavedSocials || !socialCloudSynced
                               ? 'Enregistrer & publier'
                               : 'Enregistrer les réseaux sociaux'}
                         </span>
@@ -1367,6 +1899,226 @@ export function EditorPanel({
                   accentColor={siteConfig.accentColor}
                 />
               )}
+
+              {/* TAB 7: NEWSLETTER SUBSCRIBERS */}
+              {activeTab === 'subscribers' && (
+                <AdminSubscribersPanel primaryColor={siteConfig.primaryColor} />
+              )}
+
+              {/* TAB 8: CUSTOMER APPOINTMENTS */}
+              {activeTab === 'appointments' && (
+                <AdminAppointmentsPanel
+                  primaryColor={siteConfig.primaryColor}
+                  accentColor={siteConfig.accentColor}
+                />
+              )}
+
+              {/* TAB 9: PAYPAL DONATION SETTINGS */}
+              {activeTab === 'donation' && (() => {
+                const donationState: DonationConfig = {
+                  ...DEFAULT_DONATION_CONFIG,
+                  ...(siteConfig.donation ?? {}),
+                  presetAmounts:
+                    siteConfig.donation?.presetAmounts &&
+                    siteConfig.donation.presetAmounts.length > 0
+                      ? siteConfig.donation.presetAmounts
+                      : DEFAULT_DONATION_CONFIG.presetAmounts,
+                };
+
+                const updateDonation = (patch: Partial<DonationConfig>) => {
+                  onUpdateConfig({
+                    ...siteConfig,
+                    donation: {
+                      ...donationState,
+                      ...patch,
+                    },
+                  });
+                };
+
+                const testDonateUrl = buildPaypalDonationUrl(
+                  donationState,
+                  donationState.presetAmounts[1] ?? donationState.presetAmounts[0] ?? 25,
+                  `Soutien Atelier ${siteConfig.brandName}`
+                );
+
+                return (
+                  <div className="space-y-5">
+                    <div className="p-3 rounded-xl bg-[#FAF8F4] border border-[#E4DFD5]">
+                      {renderThemeCloudControls()}
+                    </div>
+
+                    <div className="space-y-4 pb-5 border-b border-[#E4DFD5]">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1A1917] flex items-center gap-1.5">
+                            <Heart className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Option Donation · PayPal</span>
+                          </h3>
+                          <p className="text-[11px] text-[#5C5852] mt-0.5">
+                            Permet aux visiteurs de soutenir l’atelier par don libre via PayPal.
+                          </p>
+                        </div>
+                      </div>
+
+                      <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FAF8F4] border border-[#E4DFD5] cursor-pointer">
+                        <div>
+                          <span className="block text-xs font-semibold text-[#1A1917]">
+                            Afficher la section Donation sur le site
+                          </span>
+                          <span className="block text-[11px] text-[#5C5852] mt-0.5">
+                            Active la section « Soutenir l’atelier » et le bouton en pied de page.
+                          </span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={donationState.enabled}
+                          onChange={(e) => updateDonation({ enabled: e.target.checked })}
+                          className="w-4 h-4 accent-[#163B70] shrink-0"
+                        />
+                      </label>
+
+                      <div className="p-3.5 rounded-xl bg-white border border-[#E4DFD5] space-y-3">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[#1A1917]">
+                          <Wallet className="w-4 h-4" style={{ color: siteConfig.primaryColor }} aria-hidden="true" />
+                          <span>Compte PayPal bénéficiaire</span>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-[#1A1917] mb-1">
+                            Adresse e-mail PayPal *
+                          </label>
+                          <input
+                            type="email"
+                            value={donationState.paypalEmail}
+                            onChange={(e) =>
+                              updateDonation({ paypalEmail: e.target.value })
+                            }
+                            placeholder="najibsn07@gmail.com"
+                            className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded-lg focus:outline-none focus:border-[#163B70]"
+                          />
+                          <span className="block text-[11px] text-[#5C5852] mt-1">
+                            Les dons envoyés via le bouton PayPal du site arrivent directement sur ce compte.
+                          </span>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-[#1A1917] mb-1">
+                            Lien PayPal.Me ou lien de don personnalisé (optionnel)
+                          </label>
+                          <input
+                            type="url"
+                            value={donationState.paypalLink}
+                            onChange={(e) =>
+                              updateDonation({ paypalLink: e.target.value })
+                            }
+                            placeholder="https://paypal.me/VotreNom (laisser vide pour utiliser l’e-mail ci-dessus)"
+                            className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded-lg focus:outline-none focus:border-[#163B70]"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-[#1A1917] mb-1">
+                              Devise des dons
+                            </label>
+                            <select
+                              value={donationState.currency}
+                              onChange={(e) =>
+                                updateDonation({
+                                  currency: e.target.value as DonationCurrency,
+                                })
+                              }
+                              className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded-lg focus:outline-none focus:border-[#163B70]"
+                            >
+                              <option value="EUR">EUR (€)</option>
+                              <option value="USD">USD ($)</option>
+                              <option value="GBP">GBP (£)</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-[#1A1917] mb-1">
+                              Montants suggérés (séparés par virgule)
+                            </label>
+                            <input
+                              type="text"
+                              value={donationState.presetAmounts.join(', ')}
+                              onChange={(e) => {
+                                const parsed = e.target.value
+                                  .split(',')
+                                  .map((part) => Number(part.trim()))
+                                  .filter((n) => Number.isFinite(n) && n > 0 && n <= 100000)
+                                  .slice(0, 6);
+                                if (parsed.length > 0) {
+                                  updateDonation({ presetAmounts: parsed });
+                                }
+                              }}
+                              placeholder="10, 25, 50, 100"
+                              className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded-lg focus:outline-none focus:border-[#163B70]"
+                            />
+                          </div>
+                        </div>
+
+                        {testDonateUrl && (
+                          <div className="pt-1 flex items-center justify-between gap-2 text-[11px] text-[#5C5852]">
+                            <span>Aperçu du lien PayPal généré :</span>
+                            <a
+                              href={testDonateUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold hover:underline shrink-0"
+                              style={{ color: siteConfig.primaryColor }}
+                            >
+                              <span>Tester le don PayPal</span>
+                              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                            </a>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-3">
+                        <h4 className="text-xs font-semibold uppercase tracking-wider text-[#1A1917]">
+                          Textes de la section Donation (optionnel)
+                        </h4>
+
+                        <div>
+                          <label className="block text-xs font-medium text-[#1A1917] mb-1">
+                            Titre personnalisé
+                          </label>
+                          <input
+                            type="text"
+                            value={donationState.titleOverride}
+                            onChange={(e) =>
+                              updateDonation({ titleOverride: e.target.value })
+                            }
+                            placeholder="Laisser vide pour le titre multilingue automatique"
+                            className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded-lg focus:outline-none focus:border-[#163B70]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-[#1A1917] mb-1">
+                            Description personnalisée
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={donationState.subtitleOverride}
+                            onChange={(e) =>
+                              updateDonation({ subtitleOverride: e.target.value })
+                            }
+                            placeholder="Laisser vide pour le texte multilingue automatique"
+                            className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E4DFD5] rounded-lg focus:outline-none focus:border-[#163B70]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-1">
+                      {renderThemeCloudControls()}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Footer Actions */}
@@ -1375,6 +2127,14 @@ export function EditorPanel({
                 <button
                   type="button"
                   onClick={() => {
+                    const nextConfig = {
+                      ...siteConfig,
+                      socialLinks: socialDraft,
+                    };
+                    onUpdateConfig(nextConfig);
+                    if (isAuthorizedAdmin(auth.currentUser) && hasUnsavedCloudState) {
+                      void commitThemeChanges(nextConfig, '', false);
+                    }
                     setDrawerOpen(false);
                     setVisitorPreview(true);
                   }}

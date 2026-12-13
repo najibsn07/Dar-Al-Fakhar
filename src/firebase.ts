@@ -8,16 +8,18 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const PRIMARY_ADMIN_EMAIL = 'najibsn07@gmail.com';
+export const AUTHORIZED_ADMIN_EMAILS = [
+  'najibsn07@gmail.com',
+  'sweetobeaffiliate@gmail.com',
+];
 
 export function isAuthorizedAdmin(user: User | null): boolean {
-  if (!user) return false;
-  return Boolean(
-    user.emailVerified &&
-      user.email &&
-      user.email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase()
-  );
+  if (!user || !user.emailVerified || !user.email) return false;
+  const email = user.email.toLowerCase();
+  return AUTHORIZED_ADMIN_EMAILS.some((allowed) => allowed.toLowerCase() === email);
 }
 
 export enum OperationType {

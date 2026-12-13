@@ -46,6 +46,33 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Storefront content & image protection against casual copying / saving */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+img {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable="true"],
+[data-allow-copy="true"],
+[data-allow-copy="true"] *,
+[data-editor-panel="true"],
+[data-editor-panel="true"] * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

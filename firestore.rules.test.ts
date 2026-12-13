@@ -88,4 +88,18 @@ export const DIRTY_DOZEN_CASES = [
     payload: { email: 'attacker@example.com', role: 'admin' },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '13. Public newsletter subscriber scraping',
+    operation: 'list',
+    path: '/subscribers',
+    payload: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '14. Public appointment scraping or pre-confirmed status',
+    operation: 'create',
+    path: '/appointments/rdv_001',
+    payload: { status: 'confirmed', email: 'visitor@example.com' },
+    expected: 'PERMISSION_DENIED',
+  },
 ] as const;

@@ -22,9 +22,9 @@ import {
 import { FormEvent, useEffect, useState } from 'react';
 import {
   auth,
+  AUTHORIZED_ADMIN_EMAILS,
   googleProvider,
   isAuthorizedAdmin,
-  PRIMARY_ADMIN_EMAIL,
 } from '../firebase';
 import {
   ALL_ORDER_STATUSES,
@@ -134,7 +134,7 @@ export function AdminBankDashboard({
       if (!isAuthorizedAdmin(cred.user)) {
         await signOut(auth);
         setAuthError(
-          `Accès réservé à l'administrateur autorisé (${PRIMARY_ADMIN_EMAIL}).`
+          `Accès réservé aux comptes administrateurs autorisés (${AUTHORIZED_ADMIN_EMAILS.join(' ou ')}).`
         );
       }
     } catch (err) {
@@ -356,7 +356,7 @@ export function AdminBankDashboard({
               Espace Administrateur Protégé · Virements & Banque
             </h3>
             <p className="text-xs text-[#5C5852] mt-1 leading-relaxed">
-              Seul l’administrateur autorisé ({PRIMARY_ADMIN_EMAIL}) peut configurer les
+              Seuls les comptes administrateurs autorisés ({AUTHORIZED_ADMIN_EMAILS.join(' ou ')}) peuvent configurer les
               coordonnées bancaires, consulter les justificatifs privés et confirmer la
               réception des virements.
             </p>

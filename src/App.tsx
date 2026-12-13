@@ -3,10 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ArrowRight, CheckCircle2, Mail, Pencil } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Heart, Mail, Pencil, Shield } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useContentProtection } from './hooks/useContentProtection';
 import { AppointmentSection } from './components/AppointmentSection';
 import { CartDrawer } from './components/CartDrawer';
+import { DonationSection } from './components/DonationSection';
 import { DynamicGallery } from './components/DynamicGallery';
 import { EditorPanel } from './components/EditorPanel';
 import { Header } from './components/Header';
@@ -15,21 +17,32 @@ import { ResilientImage } from './components/ResilientImage';
 import { ShopPage } from './components/ShopPage';
 import { DEFAULT_SOCIAL_LINKS, SocialLinks } from './components/SocialLinks';
 import { HERO_IMAGE, POTTERY_COLLECTION } from './data/pottery';
+import { DONATION_TRANSLATIONS } from './i18n/donationTranslations';
 import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
 import {
   EMPTY_BANK_SETTINGS,
   subscribeBankSettings,
 } from './services/bankOrdersService';
 import { subscribePublishedProducts } from './services/productsService';
-import { subscribePublicSocialLinks } from './services/siteConfigService';
+import {
+  DEFAULT_DONATION_CONFIG,
+  PublicSiteTheme,
+  subscribePublicSiteConfig,
+} from './services/siteConfigService';
+import {
+  addNewsletterSubscriber,
+  isValidSubscriberEmail,
+} from './services/subscribersService';
 import {
   BankSettings,
   CartItem,
+  DonationConfig,
   GalleryViewMode,
   LanguageCode,
   PotteryCategory,
   PotteryPiece,
   SiteConfig,
+  SocialLinkItem,
   StorePage,
 } from './types/pottery';
 
@@ -60,6 +73,7 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
   footerTaglineOverride: '',
   footerAddressOverride: '',
   socialLinks: DEFAULT_SOCIAL_LINKS,
+  donation: DEFAULT_DONATION_CONFIG,
   priceOverrides: {},
   isPublished: false,
 };
@@ -112,8 +126,26 @@ function getInitialSiteConfig(): SiteConfig {
         accentColor: parsed.accentColor || DEFAULT_SITE_CONFIG.accentColor,
         canvasColor: parsed.canvasColor || DEFAULT_SITE_CONFIG.canvasColor,
         socialLinks: Array.isArray(parsed.socialLinks)
-          ? parsed.socialLinks
+          ? parsed.socialLinks.map((item) =>
+              item.id === 'social-bluesky' &&
+              item.url?.trim() === 'https://bsky.app/profile/tutofree.bsky.social'
+                ? { ...item, url: 'https://bsky.app/profile/digitproduct.bsky.social' }
+                : item
+            )
           : DEFAULT_SOCIAL_LINKS,
+        donation: parsed.donation
+          ? {
+              ...DEFAULT_DONATION_CONFIG,
+              ...parsed.donation,
+              paypalEmail:
+                parsed.donation.paypalEmail ?? DEFAULT_DONATION_CONFIG.paypalEmail,
+              presetAmounts:
+                Array.isArray(parsed.donation.presetAmounts) &&
+                parsed.donation.presetAmounts.length > 0
+                  ? parsed.donation.presetAmounts
+                  : DEFAULT_DONATION_CONFIG.presetAmounts,
+            }
+          : DEFAULT_DONATION_CONFIG,
       };
     }
   } catch {
@@ -135,6 +167,14 @@ export default function App() {
   const [viewMode, setViewMode] = useState<GalleryViewMode>('grid');
 
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(getInitialSiteConfig);
+  const [cloudSocialLinks, setCloudSocialLinks] = useState<SocialLinkItem[] | null>(null);
+  const [cloudSiteTheme, setCloudSiteTheme] = useState<PublicSiteTheme | null>(null);
+  const [cloudDonationConfig, setCloudDonationConfig] = useState<DonationConfig | null>(null);
+  const [socialCloudSynced, setSocialCloudSynced] = useState(false);
+  const [themeCloudSynced, setThemeCloudSynced] = useState(false);
+  const [donationCloudSynced, setDonationCloudSynced] = useState(false);
+  const [socialCloudChecked, setSocialCloudChecked] = useState(false);
+  const [socialCloudError, setSocialCloudError] = useState<string | null>(null);
   const [pieces, setPieces] = useState<PotteryPiece[]>(POTTERY_COLLECTION);
   const [bankSettings, setBankSettings] = useState<BankSettings>(EMPTY_BANK_SETTINGS);
 
@@ -145,13 +185,25 @@ export default function App() {
     return params.get('edit') === '1' || params.get('admin') === '1';
   });
   const [editorOpenRequest, setEditorOpenRequest] = useState<{
-    tab: 'style' | 'content' | 'items' | 'contact' | 'bank' | 'social';
+    tab:
+      | 'style'
+      | 'content'
+      | 'items'
+      | 'contact'
+      | 'bank'
+      | 'social'
+      | 'donation'
+      | 'subscribers'
+      | 'appointments';
     nonce: number;
   } | null>(null);
 
   // Footer newsletter state
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
+  const [newsletterSubmitting, setNewsletterSubmitting] = useState(false);
+  const [newsletterError, setNewsletterError] = useState<string | null>(null);
+  const contentProtectedNotice = useContentProtection();
 
   const t = TRANSLATIONS[language];
   const langMeta = LANGUAGES.find((l) => l.code === language) ?? LANGUAGES[0];
@@ -167,11 +219,13 @@ export default function App() {
   }, [language, langMeta.dir]);
 
   useEffect(() => {
+    const canvas = siteConfig.canvasColor || '#FAF8F4';
     const root = document.documentElement;
     root.style.setProperty('--theme-primary', siteConfig.primaryColor || '#163B70');
     root.style.setProperty('--theme-accent', siteConfig.accentColor || '#1D5C42');
-    root.style.setProperty('--theme-canvas', siteConfig.canvasColor || '#FAF8F4');
-    root.style.backgroundColor = siteConfig.canvasColor || '#FAF8F4';
+    root.style.setProperty('--theme-canvas', canvas);
+    root.style.backgroundColor = canvas;
+    document.body.style.backgroundColor = canvas;
   }, [siteConfig.primaryColor, siteConfig.accentColor, siteConfig.canvasColor]);
 
   useEffect(() => {
@@ -206,14 +260,34 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Subscribe to administrator-published social media links in Firestore (cross-origin sync)
+  // Subscribe to administrator-published storefront configuration (social links, theme & donations) in Firestore
   useEffect(() => {
-    const unsubscribe = subscribePublicSocialLinks((socialLinks) => {
-      setSiteConfig((prev) => ({
-        ...prev,
-        socialLinks,
-      }));
-    });
+    const unsubscribe = subscribePublicSiteConfig(
+      ({ socialLinks, theme, donation }) => {
+        setCloudSocialLinks(socialLinks);
+        if (theme) {
+          setCloudSiteTheme(theme);
+        }
+        if (donation) {
+          setCloudDonationConfig(donation);
+        }
+        setSocialCloudChecked(true);
+        setSocialCloudError(null);
+        setSiteConfig((prev) => ({
+          ...prev,
+          ...(theme ?? {}),
+          ...(donation ? { donation } : {}),
+          socialLinks,
+        }));
+      },
+      ({ existsInCloud, hasTheme, hasDonation, errorMsg }) => {
+        setSocialCloudSynced(existsInCloud);
+        setThemeCloudSynced(hasTheme);
+        setDonationCloudSynced(hasDonation);
+        setSocialCloudChecked(true);
+        setSocialCloudError(errorMsg ?? null);
+      }
+    );
     return () => unsubscribe();
   }, []);
 
@@ -322,22 +396,38 @@ export default function App() {
     );
   };
 
-  const handleNewsletterSubmit = (e: FormEvent) => {
+  const handleNewsletterSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const cleaned = newsletterEmail.trim();
-    if (!cleaned) return;
+    const cleaned = newsletterEmail.trim().toLowerCase();
+    if (!cleaned || newsletterSubmitting) return;
+    if (!isValidSubscriberEmail(cleaned)) {
+      setNewsletterError('Veuillez saisir une adresse e-mail valide.');
+      return;
+    }
+
+    setNewsletterError(null);
+    setNewsletterSubmitting(true);
     try {
       const raw = localStorage.getItem(STORAGE_NEWSLETTER_KEY);
       const list = raw ? (JSON.parse(raw) as string[]) : [];
       if (Array.isArray(list) && !list.includes(cleaned)) {
         localStorage.setItem(STORAGE_NEWSLETTER_KEY, JSON.stringify([...list, cleaned]));
       }
+      window.dispatchEvent(new Event('dar-al-fakhar-newsletter-updated'));
     } catch {
       // Ignore storage access errors
     }
-    setNewsletterEmail('');
-    setNewsletterSubscribed(true);
-    window.setTimeout(() => setNewsletterSubscribed(false), 5000);
+
+    try {
+      await addNewsletterSubscriber(cleaned, language, 'footer');
+      setNewsletterEmail('');
+      setNewsletterSubscribed(true);
+      window.setTimeout(() => setNewsletterSubscribed(false), 5000);
+    } catch {
+      setNewsletterError('Impossible d’enregistrer votre inscription pour le moment.');
+    } finally {
+      setNewsletterSubmitting(false);
+    }
   };
 
   const totalBagCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -583,7 +673,20 @@ export default function App() {
             </section>
 
             {/* SECTION 4: BOOK AN APPOINTMENT & DIRECT WHATSAPP/PHONE CONSULTATION */}
-            <AppointmentSection t={t} siteConfig={siteConfig} />
+            <AppointmentSection t={t} siteConfig={siteConfig} language={language} />
+
+            {/* SECTION 5: ATELIER PATRONAGE & PAYPAL DONATION */}
+            <DonationSection
+              donation={siteConfig.donation ?? DEFAULT_DONATION_CONFIG}
+              language={language}
+              brandName={siteConfig.brandName}
+              primaryColor={siteConfig.primaryColor}
+              accentColor={siteConfig.accentColor}
+              canEdit={isEditorHost || publishedUnlocked}
+              onEditDonation={() =>
+                setEditorOpenRequest({ tab: 'donation', nonce: Date.now() })
+              }
+            />
           </>
         )}
       </main>
@@ -596,7 +699,10 @@ export default function App() {
               <img
                 src={siteConfig.logoUrl}
                 alt={siteConfig.brandName}
-                className="w-11 h-11 rounded-lg object-cover border border-[#E4DFD5] bg-white shrink-0"
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+                onDragStart={(e) => e.preventDefault()}
+                className="w-11 h-11 rounded-lg object-cover border border-[#E4DFD5] bg-white shrink-0 select-none"
               />
               <div>
                 <span
@@ -625,6 +731,20 @@ export default function App() {
                   whatsappDigits={siteConfig.whatsappDigits}
                   phoneDisplay={siteConfig.phoneDisplay}
                 />
+                {(siteConfig.donation ?? DEFAULT_DONATION_CONFIG).enabled && (
+                  <button
+                    type="button"
+                    onClick={() => handleNavigatePage('home', 'donation')}
+                    className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg bg-white border border-[#E4DFD5] text-[#1A1917] text-xs font-semibold hover:border-[var(--theme-primary)] transition-colors"
+                  >
+                    <Heart
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={{ color: siteConfig.primaryColor }}
+                      aria-hidden="true"
+                    />
+                    <span>{DONATION_TRANSLATIONS[language].footerLink}</span>
+                  </button>
+                )}
                 {(isEditorHost || publishedUnlocked) && (
                   <button
                     type="button"
@@ -675,12 +795,17 @@ export default function App() {
                 </div>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 text-sm font-semibold text-white rounded-lg transition-opacity hover:opacity-90 whitespace-nowrap min-h-[44px]"
+                  disabled={newsletterSubmitting}
+                  className="px-6 py-2.5 text-sm font-semibold text-white rounded-lg transition-opacity hover:opacity-90 whitespace-nowrap min-h-[44px] disabled:opacity-60"
                   style={{ backgroundColor: siteConfig.primaryColor }}
                 >
-                  {t.footer.newsletterButton}
+                  {newsletterSubmitting ? '...' : t.footer.newsletterButton}
                 </button>
               </form>
+
+              {newsletterError && (
+                <p className="mt-2 text-xs font-medium text-[#B5482A]">{newsletterError}</p>
+              )}
 
               {newsletterSubscribed && (
                 <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--theme-accent)]">
@@ -745,7 +870,58 @@ export default function App() {
         isEditorHost={isEditorHost}
         publishedUnlocked={publishedUnlocked}
         openRequest={editorOpenRequest}
+        cloudSocialLinks={cloudSocialLinks}
+        cloudSiteTheme={cloudSiteTheme}
+        cloudDonationConfig={cloudDonationConfig}
+        socialCloudSynced={socialCloudSynced}
+        themeCloudSynced={themeCloudSynced}
+        donationCloudSynced={donationCloudSynced}
+        socialCloudChecked={socialCloudChecked}
+        socialCloudError={socialCloudError}
+        onSocialCloudSyncedChange={(synced, links) => {
+          setSocialCloudSynced(synced);
+          setSocialCloudChecked(true);
+          setSocialCloudError(null);
+          if (links) {
+            setCloudSocialLinks(links);
+          }
+        }}
+        onThemeCloudSyncedChange={(synced, theme) => {
+          setThemeCloudSynced(synced);
+          setSocialCloudSynced(true);
+          setSocialCloudChecked(true);
+          setSocialCloudError(null);
+          if (theme) {
+            setCloudSiteTheme(theme);
+          }
+        }}
+        onDonationCloudSyncedChange={(synced, donation) => {
+          setDonationCloudSynced(synced);
+          setSocialCloudSynced(true);
+          setSocialCloudChecked(true);
+          setSocialCloudError(null);
+          if (donation) {
+            setCloudDonationConfig(donation);
+          }
+        }}
       />
+      {/* Storefront protection notice */}
+      {contentProtectedNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1A1917] text-white text-xs font-medium shadow-lg pointer-events-none"
+        >
+          <Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            {language === 'fr'
+              ? 'Contenu et images protégés · Dar Al-Fakhar'
+              : language === 'ar'
+                ? 'المحتوى والصور محمية · دار الفخار'
+                : 'Content & images protected · Dar Al-Fakhar'}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

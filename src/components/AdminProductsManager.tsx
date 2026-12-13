@@ -16,9 +16,9 @@ import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { POTTERY_COLLECTION } from '../data/pottery';
 import {
   auth,
+  AUTHORIZED_ADMIN_EMAILS,
   googleProvider,
   isAuthorizedAdmin,
-  PRIMARY_ADMIN_EMAIL,
 } from '../firebase';
 import {
   compressProductImageFile,
@@ -191,7 +191,7 @@ export function AdminProductsManager({
       if (!isAuthorizedAdmin(cred.user)) {
         await signOut(auth);
         setAuthError(
-          `Accès réservé à l’administrateur autorisé (${PRIMARY_ADMIN_EMAIL}).`
+          `Accès réservé aux comptes administrateurs autorisés (${AUTHORIZED_ADMIN_EMAILS.join(' ou ')}).`
         );
       }
     } catch (err) {
@@ -377,7 +377,7 @@ export function AdminProductsManager({
               Gestion Produits & Variations Couleur (Firestore)
             </h3>
             <p className="text-xs text-[#5C5852] mt-1 leading-relaxed">
-              Connectez-vous avec votre compte administrateur ({PRIMARY_ADMIN_EMAIL}) pour
+              Connectez-vous avec votre compte administrateur ({AUTHORIZED_ADMIN_EMAILS.join(' ou ')}) pour
               ajouter, modifier ou supprimer des produits, ajuster les prix, stocks et images
               par couleur en temps réel.
             </p>
