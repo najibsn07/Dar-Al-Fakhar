@@ -412,11 +412,40 @@ service cloud.firestore {
         && donation.presetAmounts[0] <= 100000;
     }
 
+    function isValidExternalScripts(scripts) {
+      return scripts is list
+        && scripts.size() <= 10
+        && (
+          scripts.size() == 0
+          || (
+            scripts[0] is map
+            && scripts[0].keys().hasAll(['id', 'label', 'src', 'async', 'defer', 'crossOrigin', 'extraAttrs', 'enabled'])
+            && scripts[0].keys().hasOnly(['id', 'label', 'src', 'async', 'defer', 'crossOrigin', 'extraAttrs', 'enabled'])
+            && scripts[0].id is string
+            && scripts[0].id.size() >= 1
+            && scripts[0].id.size() <= 80
+            && scripts[0].id.matches('^[a-zA-Z0-9_\\-]+$')
+            && scripts[0].label is string
+            && scripts[0].label.size() <= 80
+            && scripts[0].src is string
+            && scripts[0].src.size() > 8
+            && scripts[0].src.size() <= 500
+            && scripts[0].src[0:8] == 'https://'
+            && scripts[0].async is bool
+            && scripts[0].defer is bool
+            && scripts[0].crossOrigin in ['', 'anonymous', 'use-credentials']
+            && scripts[0].extraAttrs is string
+            && scripts[0].extraAttrs.size() <= 600
+            && scripts[0].enabled is bool
+          )
+        );
+    }
+
     // Validation Blueprint: SiteVerification (optional ad network & search engine verification tags)
     function isValidSiteVerification(verification) {
       return verification is map
         && verification.keys().hasAll(['metaTags', 'adsenseClientId', 'adsTxtDraft'])
-        && verification.keys().hasOnly(['metaTags', 'adsenseClientId', 'adsTxtDraft'])
+        && verification.keys().hasOnly(['metaTags', 'externalScripts', 'adsenseClientId', 'adsTxtDraft'])
         && verification.metaTags is list
         && verification.metaTags.size() <= 20
         && (
@@ -440,6 +469,7 @@ service cloud.firestore {
             && verification.metaTags[0].enabled is bool
           )
         )
+        && (!('externalScripts' in verification) || isValidExternalScripts(verification.externalScripts))
         && verification.adsenseClientId is string
         && verification.adsenseClientId.size() <= 40
         && (

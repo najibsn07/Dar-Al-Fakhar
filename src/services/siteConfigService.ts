@@ -1,5 +1,6 @@
 import {
   doc,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -17,6 +18,7 @@ import {
   SocialPlatform,
   VerificationMetaAttr,
   VerificationMetaTag,
+  VerificationScriptTag,
 } from '../types/pottery';
 
 const VALID_PLATFORMS: SocialPlatform[] = [
@@ -55,6 +57,7 @@ export const DEFAULT_DONATION_CONFIG: DonationConfig = {
 
 export const DEFAULT_VERIFICATION_CONFIG: SiteVerificationConfig = {
   metaTags: [],
+  externalScripts: [],
   adsenseClientId: '',
   adsTxtDraft: '',
 };
@@ -294,6 +297,122 @@ export function parseVerificationMetaTag(
   return { attr, key, content };
 }
 
+const VALID_CROSS_ORIGIN = new Set(['', 'anonymous', 'use-credentials']);
+const SAFE_DATA_ATTR_NAME_REGEX = /^data-[a-z0-9][a-z0-9_-]{0,48}$/i;
+
+export function isValidScriptHttpsUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500 || !trimmed.startsWith('https://')) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && parsed.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeScriptHttpsUrl(raw: string): string {
+  let trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('//')) {
+    trimmed = `https:${trimmed}`;
+  }
+  if (!isValidScriptHttpsUrl(trimmed)) return '';
+  try {
+    return new URL(trimmed).toString().slice(0, 500);
+  } catch {
+    return '';
+  }
+}
+
+export function parseSafeDataAttrs(raw: string): { name: string; value: string }[] {
+  const results: { name: string; value: string }[] = [];
+  if (!raw || typeof raw !== 'string') return results;
+  const trimmed = raw.trim();
+  if (!trimmed) return results;
+  const attrRegex =
+    /(data-[a-z0-9][a-z0-9_-]{0,48})\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
+  let match: RegExpExecArray | null = attrRegex.exec(trimmed);
+  while (match !== null && results.length < 8) {
+    const name = match[1].toLowerCase();
+    const value = (match[2] ?? match[3] ?? match[4] ?? '')
+      .replace(/[<>"'`]/g, '')
+      .trim()
+      .slice(0, 120);
+    if (SAFE_DATA_ATTR_NAME_REGEX.test(name) && !results.some((r) => r.name === name)) {
+      results.push({ name, value });
+    }
+    match = attrRegex.exec(trimmed);
+  }
+  return results;
+}
+
+export function serializeSafeDataAttrs(raw: string): string {
+  const pairs = parseSafeDataAttrs(raw);
+  const serialized = pairs.map((p) => `${p.name}="${p.value}"`).join(' ');
+  return sanitizeString(serialized, 600, '');
+}
+
+export function parseExternalScriptTag(rawInput: string): {
+  src: string;
+  async: boolean;
+  defer: boolean;
+  crossOrigin: '' | 'anonymous' | 'use-credentials';
+  extraAttrs: string;
+} | null {
+  const trimmed = rawInput.trim();
+  if (!trimmed || trimmed.length > 2000) return null;
+
+  // Allow only a single external <script ...></script> or <script ... /> with empty/whitespace body.
+  const tagMatch = trimmed.match(/^<script\b([^>]*?)(?:\/>|>\s*<\/script>)$/i);
+  if (!tagMatch) return null;
+
+  const attrChunk = tagMatch[1] || '';
+  const attrMap = new Map<string, string>();
+  const attrRegex = /([a-zA-Z][a-zA-Z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+  let match: RegExpExecArray | null = attrRegex.exec(attrChunk);
+  while (match !== null) {
+    const key = match[1].toLowerCase();
+    const value = (match[2] ?? match[3] ?? match[4] ?? '').trim();
+    if (!attrMap.has(key)) {
+      attrMap.set(key, value);
+    }
+    match = attrRegex.exec(attrChunk);
+  }
+
+  const rawSrc = attrMap.get('src') || '';
+  const src = normalizeScriptHttpsUrl(rawSrc);
+  if (!src) return null;
+
+  // Detect standalone boolean attributes (async / defer) safely after stripping quoted values.
+  const stripped = attrChunk.replace(/=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/g, '');
+  const hasAsync = attrMap.has('async') || /\basync\b/i.test(stripped);
+  const hasDefer = attrMap.has('defer') || /\bdefer\b/i.test(stripped);
+
+  const rawCross = (attrMap.get('crossorigin') || '').toLowerCase();
+  const crossOrigin: '' | 'anonymous' | 'use-credentials' = VALID_CROSS_ORIGIN.has(rawCross)
+    ? (rawCross as '' | 'anonymous' | 'use-credentials')
+    : '';
+
+  const dataPairs: string[] = [];
+  attrMap.forEach((value, key) => {
+    if (SAFE_DATA_ATTR_NAME_REGEX.test(key) && dataPairs.length < 8) {
+      const cleanVal = value.replace(/[<>"'`]/g, '').trim().slice(0, 120);
+      dataPairs.push(`${key}="${cleanVal}"`);
+    }
+  });
+
+  return {
+    src,
+    async: hasAsync,
+    defer: hasDefer,
+    crossOrigin,
+    extraAttrs: sanitizeString(dataPairs.join(' '), 600, ''),
+  };
+}
+
 export function extractPublicVerificationConfig(
   raw?: Partial<SiteVerificationConfig> | null
 ): SiteVerificationConfig {
@@ -304,15 +423,15 @@ export function extractPublicVerificationConfig(
     const item = rawTags[idx] as Partial<VerificationMetaTag> | undefined;
     if (!item || typeof item !== 'object') continue;
     const attr: VerificationMetaAttr = item.attr === 'property' ? 'property' : 'name';
-    const key = typeof item.key === 'string' ? item.key.trim().slice(0, 100) : '';
+    const key = typeof item.key === 'string' ? sanitizeString(item.key.trim(), 100, '') : '';
     const content =
       typeof item.content === 'string'
-        ? item.content.replace(/[<>]/g, '').trim().slice(0, 400)
+        ? sanitizeString(item.content.replace(/[<>]/g, '').trim(), 400, '')
         : '';
     if (!isValidVerificationMetaKey(key) || !content) continue;
     const safeId =
       typeof item.id === 'string'
-        ? item.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80)
+        ? sanitizeString(item.id.replace(/[^a-zA-Z0-9_-]/g, '-'), 80, '')
         : '';
     metaTags.push({
       id: safeId || `meta-${idx + 1}`,
@@ -324,6 +443,42 @@ export function extractPublicVerificationConfig(
     });
   }
 
+  const rawScripts = Array.isArray(raw?.externalScripts) ? raw.externalScripts : [];
+  const externalScripts: VerificationScriptTag[] = [];
+
+  for (let idx = 0; idx < rawScripts.length && externalScripts.length < 10; idx += 1) {
+    const item = rawScripts[idx] as Partial<VerificationScriptTag> | undefined;
+    if (!item || typeof item !== 'object') continue;
+    const src = typeof item.src === 'string' ? normalizeScriptHttpsUrl(item.src) : '';
+    if (!src) continue;
+    const safeId =
+      typeof item.id === 'string'
+        ? sanitizeString(item.id.replace(/[^a-zA-Z0-9_-]/g, '-'), 80, '')
+        : '';
+    const cross =
+      typeof item.crossOrigin === 'string' && VALID_CROSS_ORIGIN.has(item.crossOrigin)
+        ? (item.crossOrigin as '' | 'anonymous' | 'use-credentials')
+        : '';
+    const fallbackLabel = (() => {
+      try {
+        return new URL(src).hostname;
+      } catch {
+        return `script-${idx + 1}`;
+      }
+    })();
+    externalScripts.push({
+      id: safeId || `script-${idx + 1}`,
+      label: sanitizeString(item.label, 80, fallbackLabel),
+      src: sanitizeString(src, 500, ''),
+      async: typeof item.async === 'boolean' ? item.async : true,
+      defer: typeof item.defer === 'boolean' ? item.defer : false,
+      crossOrigin: cross,
+      extraAttrs:
+        typeof item.extraAttrs === 'string' ? serializeSafeDataAttrs(item.extraAttrs) : '',
+      enabled: typeof item.enabled === 'boolean' ? item.enabled : true,
+    });
+  }
+
   const adsenseClientId =
     typeof raw?.adsenseClientId === 'string'
       ? normalizeAdsenseClientId(raw.adsenseClientId)
@@ -331,6 +486,7 @@ export function extractPublicVerificationConfig(
 
   return {
     metaTags,
+    externalScripts,
     adsenseClientId: isValidAdsenseClientId(adsenseClientId) ? adsenseClientId : '',
     adsTxtDraft: sanitizeString(raw?.adsTxtDraft, 4000, ''),
   };
@@ -388,16 +544,18 @@ function sanitizeSocialLinksPayload(links: SocialLinkItem[]): SocialLinkItem[] {
     const platform: SocialPlatform = VALID_PLATFORMS.includes(item.platform)
       ? item.platform
       : 'website';
-    const rawId = (item.id || `social-${idx + 1}`)
-      .replace(/[^a-zA-Z0-9_-]/g, '-')
-      .slice(0, 80);
+    const rawId = sanitizeString(
+      (item.id || `social-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '-'),
+      80,
+      `social-${idx + 1}`
+    );
     const normalizedUrl =
       normalizeSocialHref(item.url || '', platform) || (item.url || '').trim();
     return {
       id: rawId || `social-${idx + 1}`,
       platform,
-      label: (item.label || platform).trim().slice(0, 80),
-      url: normalizedUrl.slice(0, 300),
+      label: sanitizeString((item.label || platform).trim(), 80, platform),
+      url: sanitizeString(normalizedUrl, 300, ''),
       enabled: Boolean(item.enabled),
     };
   });
@@ -526,6 +684,7 @@ export async function savePublicSiteConfig(
     config.verification ?? DEFAULT_VERIFICATION_CONFIG
   );
 
+  const ref = doc(db, 'siteConfig', 'public');
   const payload = {
     socialLinks,
     theme,
@@ -536,22 +695,55 @@ export async function savePublicSiteConfig(
   };
 
   try {
-    await setDoc(doc(db, 'siteConfig', 'public'), payload);
+    await setDoc(ref, payload);
     return { socialLinks, theme, donation, verification };
   } catch (error) {
-    console.warn('siteConfig/public write diagnostic:', {
-      socialLinksCount: socialLinks.length,
-      logoLen: theme.logoUrl.length,
-      heroLen: theme.heroImageUrl.length,
-      donationCurrency: donation.currency,
-      donationHasEmail: Boolean(donation.paypalEmail),
-      donationHasLink: Boolean(donation.paypalLink),
-      donationPresetCount: donation.presetAmounts.length,
-      verificationMetaCount: verification.metaTags.length,
-      verificationHasAdsense: Boolean(verification.adsenseClientId),
-      verificationAdsTxtLen: verification.adsTxtDraft.length,
-    });
-    handleFirestoreError(error, OperationType.WRITE, path);
+    const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+    const byteLen = (s: string) => (encoder ? encoder.encode(s).length : s.length);
+    let existingKeys: string[] | string = 'unavailable';
+    try {
+      const snap = await getDoc(ref);
+      existingKeys = snap.exists() ? Object.keys(snap.data()) : 'not-found';
+    } catch {
+      existingKeys = 'read-failed';
+    }
+    const diag = {
+      existingKeys,
+      socialCount: socialLinks.length,
+      social0Keys: socialLinks[0] ? Object.keys(socialLinks[0]) : [],
+      social0UrlBytes: socialLinks[0] ? byteLen(socialLinks[0].url) : 0,
+      logoBytes: byteLen(theme.logoUrl),
+      heroBytes: byteLen(theme.heroImageUrl),
+      brandFontLen: byteLen(theme.brandFont),
+      donationEmailOk:
+        donation.paypalEmail === '' ||
+        (byteLen(donation.paypalEmail) >= 5 &&
+          byteLen(donation.paypalEmail) <= 160 &&
+          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(donation.paypalEmail)),
+      donationLinkOk:
+        donation.paypalLink === '' ||
+        (byteLen(donation.paypalLink) > 8 &&
+          byteLen(donation.paypalLink) <= 300 &&
+          donation.paypalLink.startsWith('https://')),
+      donationPreset0Ok:
+        donation.presetAmounts.length >= 1 &&
+        donation.presetAmounts.length <= 6 &&
+        donation.presetAmounts[0] > 0 &&
+        donation.presetAmounts[0] <= 100000,
+      verifyMetaCount: verification.metaTags.length,
+      verifyMeta0KeyOk:
+        verification.metaTags.length === 0 ||
+        META_KEY_REGEX.test(verification.metaTags[0].key),
+      verifyScriptCount: verification.externalScripts?.length ?? 0,
+      verifyAdsenseOk: isValidAdsenseClientId(verification.adsenseClientId),
+      verifyAdsTxtBytes: byteLen(verification.adsTxtDraft),
+    };
+    const baseMsg = error instanceof Error ? error.message : String(error);
+    handleFirestoreError(
+      new Error(`${baseMsg} [diag:${JSON.stringify(diag)}]`),
+      OperationType.WRITE,
+      path
+    );
   }
 }
 

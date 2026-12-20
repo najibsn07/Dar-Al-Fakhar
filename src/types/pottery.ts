@@ -122,8 +122,20 @@ export interface VerificationMetaTag {
   enabled: boolean;
 }
 
+export interface VerificationScriptTag {
+  id: string;
+  label: string;
+  src: string;
+  async: boolean;
+  defer: boolean;
+  crossOrigin: '' | 'anonymous' | 'use-credentials';
+  extraAttrs: string;
+  enabled: boolean;
+}
+
 export interface SiteVerificationConfig {
   metaTags: VerificationMetaTag[];
+  externalScripts?: VerificationScriptTag[];
   adsenseClientId: string;
   adsTxtDraft: string;
 }

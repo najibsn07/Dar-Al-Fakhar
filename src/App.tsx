@@ -157,6 +157,9 @@ function getInitialSiteConfig(): SiteConfig {
               metaTags: Array.isArray(parsed.verification.metaTags)
                 ? parsed.verification.metaTags
                 : [],
+              externalScripts: Array.isArray(parsed.verification.externalScripts)
+                ? parsed.verification.externalScripts
+                : [],
             }
           : DEFAULT_VERIFICATION_CONFIG,
       };

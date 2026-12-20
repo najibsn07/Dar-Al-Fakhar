@@ -1,15 +1,19 @@
 import { useEffect } from 'react';
 import {
   isValidAdsenseClientId,
+  isValidScriptHttpsUrl,
   isValidVerificationMetaKey,
+  parseSafeDataAttrs,
 } from '../services/siteConfigService';
 import { SiteVerificationConfig } from '../types/pottery';
 
 const MANAGED_META_ATTR = 'data-managed-verification';
 const MANAGED_ADSENSE_ATTR = 'data-managed-adsense';
+const MANAGED_SCRIPT_ATTR = 'data-managed-ext-script';
 
 export function useVerificationTags(verification?: SiteVerificationConfig | null) {
   const tagsKey = JSON.stringify(verification?.metaTags ?? []);
+  const scriptsKey = JSON.stringify(verification?.externalScripts ?? []);
   const adsenseClientId = verification?.adsenseClientId?.trim() ?? '';
 
   useEffect(() => {
@@ -42,6 +46,61 @@ export function useVerificationTags(verification?: SiteVerificationConfig | null
         .forEach((node) => node.remove());
     };
   }, [tagsKey, verification?.metaTags]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const head = document.head;
+    const activeScripts = (verification?.externalScripts ?? [])
+      .slice(0, 10)
+      .filter((item) => item.enabled && isValidScriptHttpsUrl(item.src));
+
+    const expectedSignatures = new Set(
+      activeScripts.map(
+        (s) =>
+          `${s.id}|${s.src}|${s.async ? 1 : 0}|${s.defer ? 1 : 0}|${s.crossOrigin}|${s.extraAttrs}`
+      )
+    );
+
+    head
+      .querySelectorAll(`script[${MANAGED_SCRIPT_ATTR}]`)
+      .forEach((node) => {
+        const sig = node.getAttribute('data-managed-script-sig') || '';
+        if (!expectedSignatures.has(sig)) {
+          node.remove();
+        }
+      });
+
+    for (const item of activeScripts) {
+      const sig = `${item.id}|${item.src}|${item.async ? 1 : 0}|${item.defer ? 1 : 0}|${item.crossOrigin}|${item.extraAttrs}`;
+      const existingScript = head.querySelector(
+        `script[${MANAGED_SCRIPT_ATTR}="${item.id.replace(/[^a-zA-Z0-9_-]/g, '-')}"]`
+      );
+      if (
+        existingScript &&
+        existingScript.getAttribute('data-managed-script-sig') === sig
+      ) {
+        continue;
+      }
+      if (existingScript) existingScript.remove();
+
+      const script = document.createElement('script');
+      script.src = item.src;
+      script.async = Boolean(item.async);
+      script.defer = Boolean(item.defer);
+      if (item.crossOrigin === 'anonymous' || item.crossOrigin === 'use-credentials') {
+        script.crossOrigin = item.crossOrigin;
+      }
+      for (const pair of parseSafeDataAttrs(item.extraAttrs)) {
+        script.setAttribute(pair.name, pair.value);
+      }
+      script.setAttribute(
+        MANAGED_SCRIPT_ATTR,
+        item.id.replace(/[^a-zA-Z0-9_-]/g, '-')
+      );
+      script.setAttribute('data-managed-script-sig', sig);
+      head.appendChild(script);
+    }
+  }, [scriptsKey, verification?.externalScripts]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;

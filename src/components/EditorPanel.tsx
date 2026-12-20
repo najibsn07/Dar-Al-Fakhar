@@ -251,6 +251,7 @@ export function EditorPanel({
       !socialCloudChecked ||
       socialCloudSynced ||
       cloudSocialLinks !== null ||
+      inFlightSaveRef.current ||
       !isAuthorizedAdmin(adminUser)
     ) {
       return;
@@ -260,6 +261,7 @@ export function EditorPanel({
       return;
     }
     autoSyncedRef.current = true;
+    inFlightSaveRef.current = true;
     void (async () => {
       try {
         const persisted = await savePublicSiteConfig(
@@ -274,6 +276,8 @@ export function EditorPanel({
         setSocialSyncError(
           err instanceof Error ? err.message : 'Échec de synchronisation automatique.'
         );
+      } finally {
+        inFlightSaveRef.current = false;
       }
     })();
   }, [
@@ -294,6 +298,7 @@ export function EditorPanel({
       !socialCloudChecked ||
       themeCloudSynced ||
       cloudSiteTheme !== null ||
+      inFlightSaveRef.current ||
       !isAuthorizedAdmin(adminUser)
     ) {
       return;
@@ -303,6 +308,7 @@ export function EditorPanel({
       return;
     }
     autoThemeSyncedRef.current = true;
+    inFlightSaveRef.current = true;
     void (async () => {
       try {
         const persisted = await savePublicSiteConfig(
@@ -317,6 +323,8 @@ export function EditorPanel({
         setThemeSyncError(
           err instanceof Error ? err.message : 'Échec de synchronisation du thème.'
         );
+      } finally {
+        inFlightSaveRef.current = false;
       }
     })();
   }, [

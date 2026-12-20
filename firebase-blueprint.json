@@ -184,7 +184,7 @@
         },
         "verification": {
           "type": "object",
-          "description": "Ad network and search engine verification meta tags (<= 20), optional Google AdSense publisher ID (ca-pub-*), and ads.txt draft."
+          "description": "Ad network and search engine verification meta tags (<= 20), optional HTTPS-only external script tags (<= 10, no inline code), optional Google AdSense publisher ID (ca-pub-*), and ads.txt draft."
         },
         "updatedAt": { "type": "string", "format": "date-time" },
         "updatedBy": { "type": "string", "maxLength": 160 }
