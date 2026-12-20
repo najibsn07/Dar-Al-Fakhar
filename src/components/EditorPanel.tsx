@@ -1,5 +1,6 @@
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
+  BadgeCheck,
   Building2,
   Calendar,
   Check,
@@ -39,8 +40,10 @@ import {
   buildPaypalDonationUrl,
   compressDataUrlIfNeeded,
   DEFAULT_DONATION_CONFIG,
+  DEFAULT_VERIFICATION_CONFIG,
   extractPublicDonationConfig,
   extractPublicSiteTheme,
+  extractPublicVerificationConfig,
   PublicSiteTheme,
   savePublicSiteConfig,
 } from '../services/siteConfigService';
@@ -52,6 +55,7 @@ import {
   LanguageCode,
   PotteryPiece,
   SiteConfig,
+  SiteVerificationConfig,
   SocialLinkItem,
   SocialPlatform,
 } from '../types/pottery';
@@ -59,6 +63,7 @@ import { AdminAppointmentsPanel } from './AdminAppointmentsPanel';
 import { AdminBankDashboard } from './AdminBankDashboard';
 import { AdminProductsManager } from './AdminProductsManager';
 import { AdminSubscribersPanel } from './AdminSubscribersPanel';
+import { AdminVerificationPanel } from './AdminVerificationPanel';
 import {
   DEFAULT_SOCIAL_LINKS,
   normalizeSocialHref,
@@ -85,6 +90,7 @@ interface EditorPanelProps {
       | 'bank'
       | 'social'
       | 'donation'
+      | 'verification'
       | 'subscribers'
       | 'appointments';
     nonce: number;
@@ -92,14 +98,20 @@ interface EditorPanelProps {
   cloudSocialLinks?: SocialLinkItem[] | null;
   cloudSiteTheme?: PublicSiteTheme | null;
   cloudDonationConfig?: DonationConfig | null;
+  cloudVerificationConfig?: SiteVerificationConfig | null;
   socialCloudSynced?: boolean;
   themeCloudSynced?: boolean;
   donationCloudSynced?: boolean;
+  verificationCloudSynced?: boolean;
   socialCloudChecked?: boolean;
   socialCloudError?: string | null;
   onSocialCloudSyncedChange?: (synced: boolean, links?: SocialLinkItem[]) => void;
   onThemeCloudSyncedChange?: (synced: boolean, theme?: PublicSiteTheme) => void;
   onDonationCloudSyncedChange?: (synced: boolean, donation?: DonationConfig) => void;
+  onVerificationCloudSyncedChange?: (
+    synced: boolean,
+    verification?: SiteVerificationConfig
+  ) => void;
 }
 
 const PRIMARY_COLOR_PRESETS = [
@@ -147,14 +159,17 @@ export function EditorPanel({
   cloudSocialLinks = null,
   cloudSiteTheme = null,
   cloudDonationConfig = null,
+  cloudVerificationConfig = null,
   socialCloudSynced = false,
   themeCloudSynced = false,
   donationCloudSynced = false,
+  verificationCloudSynced = false,
   socialCloudChecked = false,
   socialCloudError = null,
   onSocialCloudSyncedChange,
   onThemeCloudSyncedChange,
   onDonationCloudSyncedChange,
+  onVerificationCloudSyncedChange,
 }: EditorPanelProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
@@ -165,6 +180,7 @@ export function EditorPanel({
     | 'bank'
     | 'social'
     | 'donation'
+    | 'verification'
     | 'subscribers'
     | 'appointments'
   >('items');
@@ -183,11 +199,22 @@ export function EditorPanel({
   const autoSyncedRef = useRef(false);
   const autoThemeSyncedRef = useRef(false);
   const themeDebounceRef = useRef<number | null>(null);
+  const inFlightSaveRef = useRef(false);
+  const lastFailedAutoSaveSigRef = useRef<string | null>(null);
 
   const currentTheme = extractPublicSiteTheme(siteConfig);
   const currentDonation = extractPublicDonationConfig(
     siteConfig.donation ?? DEFAULT_DONATION_CONFIG
   );
+  const currentVerification = extractPublicVerificationConfig(
+    siteConfig.verification ?? DEFAULT_VERIFICATION_CONFIG
+  );
+  const cloudStateSignature = JSON.stringify({
+    theme: currentTheme,
+    donation: currentDonation,
+    verification: currentVerification,
+    socialLinks: siteConfig.socialLinks ?? socialDraft,
+  });
   const hasUnsavedTheme =
     !themeCloudSynced ||
     !cloudSiteTheme ||
@@ -196,7 +223,12 @@ export function EditorPanel({
     !donationCloudSynced ||
     !cloudDonationConfig ||
     JSON.stringify(currentDonation) !== JSON.stringify(cloudDonationConfig);
-  const hasUnsavedCloudState = hasUnsavedTheme || hasUnsavedDonation;
+  const hasUnsavedVerification =
+    !verificationCloudSynced ||
+    !cloudVerificationConfig ||
+    JSON.stringify(currentVerification) !== JSON.stringify(cloudVerificationConfig);
+  const hasUnsavedCloudState =
+    hasUnsavedTheme || hasUnsavedDonation || hasUnsavedVerification;
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -237,6 +269,7 @@ export function EditorPanel({
         onSocialCloudSyncedChange?.(true, persisted.socialLinks);
         onThemeCloudSyncedChange?.(true, persisted.theme);
         onDonationCloudSyncedChange?.(true, persisted.donation);
+        onVerificationCloudSyncedChange?.(true, persisted.verification);
       } catch (err) {
         setSocialSyncError(
           err instanceof Error ? err.message : 'Échec de synchronisation automatique.'
@@ -249,6 +282,7 @@ export function EditorPanel({
     onDonationCloudSyncedChange,
     onSocialCloudSyncedChange,
     onThemeCloudSyncedChange,
+    onVerificationCloudSyncedChange,
     siteConfig,
     socialCloudChecked,
     socialCloudSynced,
@@ -278,6 +312,7 @@ export function EditorPanel({
         onThemeCloudSyncedChange?.(true, persisted.theme);
         onSocialCloudSyncedChange?.(true, persisted.socialLinks);
         onDonationCloudSyncedChange?.(true, persisted.donation);
+        onVerificationCloudSyncedChange?.(true, persisted.verification);
       } catch (err) {
         setThemeSyncError(
           err instanceof Error ? err.message : 'Échec de synchronisation du thème.'
@@ -292,18 +327,21 @@ export function EditorPanel({
     onDonationCloudSyncedChange,
     onSocialCloudSyncedChange,
     onThemeCloudSyncedChange,
+    onVerificationCloudSyncedChange,
     siteConfig,
     socialCloudChecked,
     themeCloudSynced,
   ]);
 
-  // Debounced auto-save to Firestore when signed in as authorized admin so color/text/donation changes publish live
+  // Debounced auto-save to Firestore when signed in as authorized admin so color/text/donation/verification changes publish live
   useEffect(() => {
     if (
       !socialCloudChecked ||
       !isAuthorizedAdmin(adminUser) ||
       !hasUnsavedCloudState ||
-      savingTheme
+      savingTheme ||
+      inFlightSaveRef.current ||
+      lastFailedAutoSaveSigRef.current === cloudStateSignature
     ) {
       return;
     }
@@ -314,6 +352,8 @@ export function EditorPanel({
 
     themeDebounceRef.current = window.setTimeout(() => {
       themeDebounceRef.current = null;
+      if (inFlightSaveRef.current) return;
+      inFlightSaveRef.current = true;
       void (async () => {
         try {
           setSavingTheme(true);
@@ -325,14 +365,18 @@ export function EditorPanel({
             },
             adminUser?.email || PRIMARY_ADMIN_EMAIL
           );
+          lastFailedAutoSaveSigRef.current = null;
           onThemeCloudSyncedChange?.(true, persisted.theme);
           onSocialCloudSyncedChange?.(true, persisted.socialLinks);
           onDonationCloudSyncedChange?.(true, persisted.donation);
+          onVerificationCloudSyncedChange?.(true, persisted.verification);
         } catch (err) {
+          lastFailedAutoSaveSigRef.current = cloudStateSignature;
           setThemeSyncError(
             err instanceof Error ? err.message : 'Échec de sauvegarde automatique.'
           );
         } finally {
+          inFlightSaveRef.current = false;
           setSavingTheme(false);
         }
       })();
@@ -346,10 +390,12 @@ export function EditorPanel({
     };
   }, [
     adminUser,
+    cloudStateSignature,
     hasUnsavedCloudState,
     onDonationCloudSyncedChange,
     onSocialCloudSyncedChange,
     onThemeCloudSyncedChange,
+    onVerificationCloudSyncedChange,
     savingTheme,
     siteConfig,
     socialCloudChecked,
@@ -389,6 +435,8 @@ export function EditorPanel({
       themeDebounceRef.current = null;
     }
     setThemeSyncError(null);
+    lastFailedAutoSaveSigRef.current = null;
+    inFlightSaveRef.current = true;
     setSavingTheme(true);
     const mergedConfig: SiteConfig = {
       ...nextConfig,
@@ -428,9 +476,11 @@ export function EditorPanel({
           socialLinks: persisted.socialLinks,
         });
       }
+      lastFailedAutoSaveSigRef.current = null;
       onThemeCloudSyncedChange?.(true, persisted.theme);
       onSocialCloudSyncedChange?.(true, persisted.socialLinks);
       onDonationCloudSyncedChange?.(true, persisted.donation);
+      onVerificationCloudSyncedChange?.(true, persisted.verification);
       setThemeSavedFeedback(true);
       window.setTimeout(() => setThemeSavedFeedback(false), 2400);
       if (message) {
@@ -453,13 +503,18 @@ export function EditorPanel({
         `Enregistré dans cet onglet uniquement, non publié sur le site (${errMsg}).`
       );
     } finally {
+      inFlightSaveRef.current = false;
       setSavingTheme(false);
     }
   };
 
   const renderThemeCloudControls = () => {
     const adminReady = isAuthorizedAdmin(adminUser);
-    const allSynced = themeCloudSynced && donationCloudSynced && !hasUnsavedCloudState;
+    const allSynced =
+      themeCloudSynced &&
+      donationCloudSynced &&
+      verificationCloudSynced &&
+      !hasUnsavedCloudState;
     return (
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -846,6 +901,20 @@ export function EditorPanel({
               >
                 <Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Contact</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('verification')}
+                className={`col-span-3 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  activeTab === 'verification'
+                    ? 'text-white shadow-xs'
+                    : 'text-[#5C5852] hover:text-[#1A1917] bg-white border border-[#E4DFD5]'
+                }`}
+                style={activeTab === 'verification' ? { backgroundColor: siteConfig.primaryColor } : undefined}
+              >
+                <BadgeCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Vérification & Ads</span>
               </button>
             </div>
 
@@ -1486,9 +1555,11 @@ export function EditorPanel({
                       activeUser?.email || PRIMARY_ADMIN_EMAIL
                     );
                     applyLiveSocialDraft(persisted.socialLinks);
+                    lastFailedAutoSaveSigRef.current = null;
                     onSocialCloudSyncedChange?.(true, persisted.socialLinks);
                     onThemeCloudSyncedChange?.(true, persisted.theme);
                     onDonationCloudSyncedChange?.(true, persisted.donation);
+                    onVerificationCloudSyncedChange?.(true, persisted.verification);
                     setSocialSavedFeedback(true);
                     window.setTimeout(() => setSocialSavedFeedback(false), 2400);
                     showToast(message);
@@ -2119,6 +2190,18 @@ export function EditorPanel({
                   </div>
                 );
               })()}
+
+              {/* TAB 10: VERIFICATION & ADS */}
+              {activeTab === 'verification' && (
+                <AdminVerificationPanel
+                  verification={siteConfig.verification ?? DEFAULT_VERIFICATION_CONFIG}
+                  primaryColor={siteConfig.primaryColor}
+                  onChange={(nextVerification) =>
+                    onUpdateConfig({ ...siteConfig, verification: nextVerification })
+                  }
+                  cloudControls={renderThemeCloudControls()}
+                />
+              )}
             </div>
 
             {/* Footer Actions */}

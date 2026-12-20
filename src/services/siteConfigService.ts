@@ -12,8 +12,11 @@ import {
   DonationConfig,
   DonationCurrency,
   SiteConfig,
+  SiteVerificationConfig,
   SocialLinkItem,
   SocialPlatform,
+  VerificationMetaAttr,
+  VerificationMetaTag,
 } from '../types/pottery';
 
 const VALID_PLATFORMS: SocialPlatform[] = [
@@ -50,6 +53,12 @@ export const DEFAULT_DONATION_CONFIG: DonationConfig = {
   presetAmounts: [10, 25, 50, 100],
 };
 
+export const DEFAULT_VERIFICATION_CONFIG: SiteVerificationConfig = {
+  metaTags: [],
+  adsenseClientId: '',
+  adsTxtDraft: '',
+};
+
 export interface PublicSiteTheme {
   brandName: string;
   brandColor: string;
@@ -75,18 +84,36 @@ export interface PublicSiteConfigSnapshot {
   socialLinks: SocialLinkItem[];
   theme: PublicSiteTheme | null;
   donation: DonationConfig | null;
+  verification: SiteVerificationConfig | null;
 }
 
 export interface SiteConfigCloudStatus {
   existsInCloud: boolean;
   hasTheme: boolean;
   hasDonation: boolean;
+  hasVerification: boolean;
   errorMsg?: string;
 }
 
+function truncateUtf8Bytes(input: string, maxBytes: number): string {
+  if (maxBytes <= 0 || !input) return '';
+  if (input.length * 3 <= maxBytes) return input;
+  const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+  if (!encoder) return input.slice(0, maxBytes);
+  let bytes = 0;
+  let endIndex = 0;
+  for (const char of input) {
+    const charBytes = encoder.encode(char).length;
+    if (bytes + charBytes > maxBytes) break;
+    bytes += charBytes;
+    endIndex += char.length;
+  }
+  return input.slice(0, endIndex);
+}
+
 function sanitizeString(value: unknown, maxLength: number, fallback = ''): string {
-  if (typeof value !== 'string') return fallback.slice(0, maxLength);
-  return value.slice(0, maxLength);
+  if (typeof value !== 'string') return truncateUtf8Bytes(fallback, maxLength);
+  return truncateUtf8Bytes(value, maxLength);
 }
 
 function sanitizeColor(value: unknown, fallback: string): string {
@@ -198,6 +225,117 @@ export function buildPaypalDonationUrl(
   return `https://www.paypal.com/cgi-bin/webscr?${params.toString()}`;
 }
 
+const META_KEY_REGEX = /^[a-zA-Z0-9_.:-]+$/;
+const ADSENSE_ID_REGEX = /^ca-pub-[0-9]{10,20}$/;
+const BLOCKED_META_KEYS = new Set([
+  'http-equiv',
+  'refresh',
+  'content-security-policy',
+  'viewport',
+  'charset',
+  'referrer',
+  'robots',
+  'googlebot',
+]);
+
+export function isValidVerificationMetaKey(key: string): boolean {
+  const trimmed = key.trim();
+  if (!trimmed || trimmed.length > 100) return false;
+  if (BLOCKED_META_KEYS.has(trimmed.toLowerCase())) return false;
+  return META_KEY_REGEX.test(trimmed);
+}
+
+export function normalizeAdsenseClientId(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (ADSENSE_ID_REGEX.test(trimmed)) return trimmed;
+  const match = trimmed.match(/ca-pub-[0-9]{10,20}/);
+  return match ? match[0] : '';
+}
+
+export function isValidAdsenseClientId(value: string): boolean {
+  return value === '' || ADSENSE_ID_REGEX.test(value);
+}
+
+export function parseVerificationMetaTag(
+  rawInput: string
+): { attr: VerificationMetaAttr; key: string; content: string } | null {
+  const trimmed = rawInput.trim();
+  if (!trimmed || trimmed.length > 1000) return null;
+  // Require a single <meta ...> element (never accept scripts or other tags).
+  if (!/^<meta\s+[^>]+?\/?\s*>$/i.test(trimmed)) return null;
+
+  const attrMatches = new Map<string, string>();
+  const attrRegex = /([a-zA-Z][a-zA-Z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+  let match: RegExpExecArray | null = attrRegex.exec(trimmed);
+  while (match !== null) {
+    const attrName = match[1].toLowerCase();
+    const attrValue = (match[2] ?? match[3] ?? match[4] ?? '').trim();
+    if (!attrMatches.has(attrName)) {
+      attrMatches.set(attrName, attrValue);
+    }
+    match = attrRegex.exec(trimmed);
+  }
+
+  let attr: VerificationMetaAttr | null = null;
+  let key = '';
+  if (attrMatches.has('name') && attrMatches.get('name')) {
+    attr = 'name';
+    key = attrMatches.get('name') || '';
+  } else if (attrMatches.has('property') && attrMatches.get('property')) {
+    attr = 'property';
+    key = attrMatches.get('property') || '';
+  }
+
+  if (!attr || !isValidVerificationMetaKey(key)) return null;
+  const content = (attrMatches.get('content') || '').replace(/[<>]/g, '').trim().slice(0, 400);
+  if (!content) return null;
+
+  return { attr, key, content };
+}
+
+export function extractPublicVerificationConfig(
+  raw?: Partial<SiteVerificationConfig> | null
+): SiteVerificationConfig {
+  const rawTags = Array.isArray(raw?.metaTags) ? raw.metaTags : [];
+  const metaTags: VerificationMetaTag[] = [];
+
+  for (let idx = 0; idx < rawTags.length && metaTags.length < 20; idx += 1) {
+    const item = rawTags[idx] as Partial<VerificationMetaTag> | undefined;
+    if (!item || typeof item !== 'object') continue;
+    const attr: VerificationMetaAttr = item.attr === 'property' ? 'property' : 'name';
+    const key = typeof item.key === 'string' ? item.key.trim().slice(0, 100) : '';
+    const content =
+      typeof item.content === 'string'
+        ? item.content.replace(/[<>]/g, '').trim().slice(0, 400)
+        : '';
+    if (!isValidVerificationMetaKey(key) || !content) continue;
+    const safeId =
+      typeof item.id === 'string'
+        ? item.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80)
+        : '';
+    metaTags.push({
+      id: safeId || `meta-${idx + 1}`,
+      label: sanitizeString(item.label, 80, key),
+      attr,
+      key,
+      content,
+      enabled: typeof item.enabled === 'boolean' ? item.enabled : true,
+    });
+  }
+
+  const adsenseClientId =
+    typeof raw?.adsenseClientId === 'string'
+      ? normalizeAdsenseClientId(raw.adsenseClientId)
+      : '';
+
+  return {
+    metaTags,
+    adsenseClientId: isValidAdsenseClientId(adsenseClientId) ? adsenseClientId : '',
+    adsTxtDraft: sanitizeString(raw?.adsTxtDraft, 4000, ''),
+  };
+}
+
 export async function compressDataUrlIfNeeded(
   url: string,
   maxChars = 280_000,
@@ -297,13 +435,19 @@ export function subscribePublicSiteConfig(
     doc(db, 'siteConfig', 'public'),
     (snap) => {
       if (!snap.exists()) {
-        onCloudStatus?.({ existsInCloud: false, hasTheme: false, hasDonation: false });
+        onCloudStatus?.({
+          existsInCloud: false,
+          hasTheme: false,
+          hasDonation: false,
+          hasVerification: false,
+        });
         return;
       }
       const data = snap.data() as {
         socialLinks?: unknown;
         theme?: unknown;
         donation?: unknown;
+        verification?: unknown;
       };
       const socialLinks = Array.isArray(data.socialLinks)
         ? sanitizeSocialLinksPayload(data.socialLinks as SocialLinkItem[])
@@ -322,9 +466,23 @@ export function subscribePublicSiteConfig(
       const donation = hasDonation
         ? extractPublicDonationConfig(data.donation as Partial<DonationConfig>)
         : null;
+      const hasVerification =
+        typeof data.verification === 'object' &&
+        data.verification !== null &&
+        !Array.isArray(data.verification);
+      const verification = hasVerification
+        ? extractPublicVerificationConfig(
+            data.verification as Partial<SiteVerificationConfig>
+          )
+        : null;
 
-      onCloudStatus?.({ existsInCloud: true, hasTheme, hasDonation });
-      onData({ socialLinks, theme, donation });
+      onCloudStatus?.({
+        existsInCloud: true,
+        hasTheme,
+        hasDonation,
+        hasVerification,
+      });
+      onData({ socialLinks, theme, donation, verification });
     },
     (error) => {
       console.warn('Public siteConfig subscription notice:', error.message);
@@ -332,6 +490,7 @@ export function subscribePublicSiteConfig(
         existsInCloud: false,
         hasTheme: false,
         hasDonation: false,
+        hasVerification: false,
         errorMsg: error.message,
       });
       void path;
@@ -346,6 +505,7 @@ export async function savePublicSiteConfig(
   socialLinks: SocialLinkItem[];
   theme: PublicSiteTheme;
   donation: DonationConfig;
+  verification: SiteVerificationConfig;
 }> {
   const path = 'siteConfig/public';
   const [safeLogoUrl, safeHeroImageUrl] = await Promise.all([
@@ -362,17 +522,35 @@ export async function savePublicSiteConfig(
     heroImageUrl: safeHeroImageUrl,
   });
   const donation = extractPublicDonationConfig(config.donation ?? DEFAULT_DONATION_CONFIG);
+  const verification = extractPublicVerificationConfig(
+    config.verification ?? DEFAULT_VERIFICATION_CONFIG
+  );
+
+  const payload = {
+    socialLinks,
+    theme,
+    donation,
+    verification,
+    updatedAt: serverTimestamp(),
+    updatedBy: sanitizeString(adminEmail.trim(), 160, ''),
+  };
 
   try {
-    await setDoc(doc(db, 'siteConfig', 'public'), {
-      socialLinks,
-      theme,
-      donation,
-      updatedAt: serverTimestamp(),
-      updatedBy: adminEmail.trim().slice(0, 160),
-    });
-    return { socialLinks, theme, donation };
+    await setDoc(doc(db, 'siteConfig', 'public'), payload);
+    return { socialLinks, theme, donation, verification };
   } catch (error) {
+    console.warn('siteConfig/public write diagnostic:', {
+      socialLinksCount: socialLinks.length,
+      logoLen: theme.logoUrl.length,
+      heroLen: theme.heroImageUrl.length,
+      donationCurrency: donation.currency,
+      donationHasEmail: Boolean(donation.paypalEmail),
+      donationHasLink: Boolean(donation.paypalLink),
+      donationPresetCount: donation.presetAmounts.length,
+      verificationMetaCount: verification.metaTags.length,
+      verificationHasAdsense: Boolean(verification.adsenseClientId),
+      verificationAdsTxtLen: verification.adsTxtDraft.length,
+    });
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

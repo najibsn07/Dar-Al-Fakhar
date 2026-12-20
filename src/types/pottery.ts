@@ -111,6 +111,23 @@ export interface DonationConfig {
   presetAmounts: number[];
 }
 
+export type VerificationMetaAttr = 'name' | 'property';
+
+export interface VerificationMetaTag {
+  id: string;
+  label: string;
+  attr: VerificationMetaAttr;
+  key: string;
+  content: string;
+  enabled: boolean;
+}
+
+export interface SiteVerificationConfig {
+  metaTags: VerificationMetaTag[];
+  adsenseClientId: string;
+  adsTxtDraft: string;
+}
+
 export interface SiteConfig {
   brandName: string;
   logoUrl: string;
@@ -132,6 +149,7 @@ export interface SiteConfig {
   footerAddressOverride: string;
   socialLinks?: SocialLinkItem[];
   donation?: DonationConfig;
+  verification?: SiteVerificationConfig;
   priceOverrides: Record<string, number>;
   isPublished: boolean;
 }

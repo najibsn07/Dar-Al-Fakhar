@@ -167,7 +167,7 @@
     },
     "SiteConfig": {
       "title": "SiteConfig",
-      "description": "Public storefront configuration including social media links, global theme/colors/branding, and PayPal donation settings.",
+      "description": "Public storefront configuration including social media links, global theme/colors/branding, PayPal donation settings, and site verification/ads settings.",
       "type": "object",
       "properties": {
         "socialLinks": {
@@ -181,6 +181,10 @@
         "donation": {
           "type": "object",
           "description": "PayPal donation section toggle, PayPal email/link, currency, copy overrides, and preset amounts."
+        },
+        "verification": {
+          "type": "object",
+          "description": "Ad network and search engine verification meta tags (<= 20), optional Google AdSense publisher ID (ca-pub-*), and ads.txt draft."
         },
         "updatedAt": { "type": "string", "format": "date-time" },
         "updatedBy": { "type": "string", "maxLength": 160 }

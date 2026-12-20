@@ -6,6 +6,7 @@
 import { ArrowRight, CheckCircle2, Heart, Mail, Pencil, Shield } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useContentProtection } from './hooks/useContentProtection';
+import { useVerificationTags } from './hooks/useVerificationTags';
 import { AppointmentSection } from './components/AppointmentSection';
 import { CartDrawer } from './components/CartDrawer';
 import { DonationSection } from './components/DonationSection';
@@ -26,6 +27,7 @@ import {
 import { subscribePublishedProducts } from './services/productsService';
 import {
   DEFAULT_DONATION_CONFIG,
+  DEFAULT_VERIFICATION_CONFIG,
   PublicSiteTheme,
   subscribePublicSiteConfig,
 } from './services/siteConfigService';
@@ -42,6 +44,7 @@ import {
   PotteryCategory,
   PotteryPiece,
   SiteConfig,
+  SiteVerificationConfig,
   SocialLinkItem,
   StorePage,
 } from './types/pottery';
@@ -74,6 +77,7 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
   footerAddressOverride: '',
   socialLinks: DEFAULT_SOCIAL_LINKS,
   donation: DEFAULT_DONATION_CONFIG,
+  verification: DEFAULT_VERIFICATION_CONFIG,
   priceOverrides: {},
   isPublished: false,
 };
@@ -146,6 +150,15 @@ function getInitialSiteConfig(): SiteConfig {
                   : DEFAULT_DONATION_CONFIG.presetAmounts,
             }
           : DEFAULT_DONATION_CONFIG,
+        verification: parsed.verification
+          ? {
+              ...DEFAULT_VERIFICATION_CONFIG,
+              ...parsed.verification,
+              metaTags: Array.isArray(parsed.verification.metaTags)
+                ? parsed.verification.metaTags
+                : [],
+            }
+          : DEFAULT_VERIFICATION_CONFIG,
       };
     }
   } catch {
@@ -170,9 +183,12 @@ export default function App() {
   const [cloudSocialLinks, setCloudSocialLinks] = useState<SocialLinkItem[] | null>(null);
   const [cloudSiteTheme, setCloudSiteTheme] = useState<PublicSiteTheme | null>(null);
   const [cloudDonationConfig, setCloudDonationConfig] = useState<DonationConfig | null>(null);
+  const [cloudVerificationConfig, setCloudVerificationConfig] =
+    useState<SiteVerificationConfig | null>(null);
   const [socialCloudSynced, setSocialCloudSynced] = useState(false);
   const [themeCloudSynced, setThemeCloudSynced] = useState(false);
   const [donationCloudSynced, setDonationCloudSynced] = useState(false);
+  const [verificationCloudSynced, setVerificationCloudSynced] = useState(false);
   const [socialCloudChecked, setSocialCloudChecked] = useState(false);
   const [socialCloudError, setSocialCloudError] = useState<string | null>(null);
   const [pieces, setPieces] = useState<PotteryPiece[]>(POTTERY_COLLECTION);
@@ -193,6 +209,7 @@ export default function App() {
       | 'bank'
       | 'social'
       | 'donation'
+      | 'verification'
       | 'subscribers'
       | 'appointments';
     nonce: number;
@@ -204,6 +221,7 @@ export default function App() {
   const [newsletterSubmitting, setNewsletterSubmitting] = useState(false);
   const [newsletterError, setNewsletterError] = useState<string | null>(null);
   const contentProtectedNotice = useContentProtection();
+  useVerificationTags(siteConfig.verification);
 
   const t = TRANSLATIONS[language];
   const langMeta = LANGUAGES.find((l) => l.code === language) ?? LANGUAGES[0];
@@ -260,10 +278,10 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Subscribe to administrator-published storefront configuration (social links, theme & donations) in Firestore
+  // Subscribe to administrator-published storefront configuration (social links, theme, donations & verification) in Firestore
   useEffect(() => {
     const unsubscribe = subscribePublicSiteConfig(
-      ({ socialLinks, theme, donation }) => {
+      ({ socialLinks, theme, donation, verification }) => {
         setCloudSocialLinks(socialLinks);
         if (theme) {
           setCloudSiteTheme(theme);
@@ -271,19 +289,24 @@ export default function App() {
         if (donation) {
           setCloudDonationConfig(donation);
         }
+        if (verification) {
+          setCloudVerificationConfig(verification);
+        }
         setSocialCloudChecked(true);
         setSocialCloudError(null);
         setSiteConfig((prev) => ({
           ...prev,
           ...(theme ?? {}),
           ...(donation ? { donation } : {}),
+          ...(verification ? { verification } : {}),
           socialLinks,
         }));
       },
-      ({ existsInCloud, hasTheme, hasDonation, errorMsg }) => {
+      ({ existsInCloud, hasTheme, hasDonation, hasVerification, errorMsg }) => {
         setSocialCloudSynced(existsInCloud);
         setThemeCloudSynced(hasTheme);
         setDonationCloudSynced(hasDonation);
+        setVerificationCloudSynced(hasVerification);
         setSocialCloudChecked(true);
         setSocialCloudError(errorMsg ?? null);
       }
@@ -873,9 +896,11 @@ export default function App() {
         cloudSocialLinks={cloudSocialLinks}
         cloudSiteTheme={cloudSiteTheme}
         cloudDonationConfig={cloudDonationConfig}
+        cloudVerificationConfig={cloudVerificationConfig}
         socialCloudSynced={socialCloudSynced}
         themeCloudSynced={themeCloudSynced}
         donationCloudSynced={donationCloudSynced}
+        verificationCloudSynced={verificationCloudSynced}
         socialCloudChecked={socialCloudChecked}
         socialCloudError={socialCloudError}
         onSocialCloudSyncedChange={(synced, links) => {
@@ -902,6 +927,15 @@ export default function App() {
           setSocialCloudError(null);
           if (donation) {
             setCloudDonationConfig(donation);
+          }
+        }}
+        onVerificationCloudSyncedChange={(synced, verification) => {
+          setVerificationCloudSynced(synced);
+          setSocialCloudSynced(true);
+          setSocialCloudChecked(true);
+          setSocialCloudError(null);
+          if (verification) {
+            setCloudVerificationConfig(verification);
           }
         }}
       />

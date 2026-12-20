@@ -412,10 +412,48 @@ service cloud.firestore {
         && donation.presetAmounts[0] <= 100000;
     }
 
-    // Validation Blueprint: SiteConfig (public storefront social links + theme + donation)
+    // Validation Blueprint: SiteVerification (optional ad network & search engine verification tags)
+    function isValidSiteVerification(verification) {
+      return verification is map
+        && verification.keys().hasAll(['metaTags', 'adsenseClientId', 'adsTxtDraft'])
+        && verification.keys().hasOnly(['metaTags', 'adsenseClientId', 'adsTxtDraft'])
+        && verification.metaTags is list
+        && verification.metaTags.size() <= 20
+        && (
+          verification.metaTags.size() == 0
+          || (
+            verification.metaTags[0] is map
+            && verification.metaTags[0].keys().hasAll(['id', 'label', 'attr', 'key', 'content', 'enabled'])
+            && verification.metaTags[0].keys().hasOnly(['id', 'label', 'attr', 'key', 'content', 'enabled'])
+            && verification.metaTags[0].id is string
+            && verification.metaTags[0].id.size() >= 1
+            && verification.metaTags[0].id.size() <= 80
+            && verification.metaTags[0].label is string
+            && verification.metaTags[0].label.size() <= 80
+            && verification.metaTags[0].attr in ['name', 'property']
+            && verification.metaTags[0].key is string
+            && verification.metaTags[0].key.size() >= 1
+            && verification.metaTags[0].key.size() <= 100
+            && verification.metaTags[0].key.matches('^[a-zA-Z0-9_.:-]+$')
+            && verification.metaTags[0].content is string
+            && verification.metaTags[0].content.size() <= 400
+            && verification.metaTags[0].enabled is bool
+          )
+        )
+        && verification.adsenseClientId is string
+        && verification.adsenseClientId.size() <= 40
+        && (
+          verification.adsenseClientId == ''
+          || verification.adsenseClientId.matches('^ca-pub-[0-9]{10,20}$')
+        )
+        && verification.adsTxtDraft is string
+        && verification.adsTxtDraft.size() <= 4000;
+    }
+
+    // Validation Blueprint: SiteConfig (public storefront social links + theme + donation + verification)
     function isValidSiteConfig(data) {
       return data.keys().hasAll(['socialLinks', 'updatedAt', 'updatedBy'])
-        && data.keys().hasOnly(['socialLinks', 'theme', 'donation', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['socialLinks', 'theme', 'donation', 'verification', 'updatedAt', 'updatedBy'])
         && data.socialLinks is list
         && data.socialLinks.size() <= 20
         && (
@@ -433,6 +471,7 @@ service cloud.firestore {
         )
         && (!('theme' in data) || isValidSiteTheme(data.theme))
         && (!('donation' in data) || isValidSiteDonation(data.donation))
+        && (!('verification' in data) || isValidSiteVerification(data.verification))
         && data.updatedAt is timestamp
         && data.updatedBy is string && data.updatedBy.size() <= 160;
     }
@@ -570,7 +609,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Public Storefront Site Configuration (Social Media Links, Theme & Donation; read public on 'public', write strictly Admin)
+    // Public Storefront Site Configuration (Social Media Links, Theme, Donation & Verification; read public on 'public', write strictly Admin)
     match /siteConfig/{configId} {
       allow get: if isValidId(configId) && configId == 'public';
       allow list: if false;
@@ -587,6 +626,7 @@ service cloud.firestore {
           'socialLinks',
           'theme',
           'donation',
+          'verification',
           'updatedAt',
           'updatedBy'
         ])
