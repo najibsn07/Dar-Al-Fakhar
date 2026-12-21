@@ -29,7 +29,7 @@ import {
   DEFAULT_DONATION_CONFIG,
   DEFAULT_LOGO_URL,
   DEFAULT_VERIFICATION_CONFIG,
-  LEGACY_DEFAULT_LOGO_URL,
+  LEGACY_LOGO_URLS,
   PublicSiteTheme,
   subscribePublicSiteConfig,
 } from './services/siteConfigService';
@@ -127,7 +127,7 @@ function getInitialSiteConfig(): SiteConfig {
         ...DEFAULT_SITE_CONFIG,
         ...parsed,
         logoUrl:
-          !parsed.logoUrl || parsed.logoUrl.trim() === LEGACY_DEFAULT_LOGO_URL
+          !parsed.logoUrl || LEGACY_LOGO_URLS.has(parsed.logoUrl.trim())
             ? DEFAULT_LOGO_URL
             : parsed.logoUrl,
         primaryColor: parsed.primaryColor || DEFAULT_SITE_CONFIG.primaryColor,
@@ -732,7 +732,7 @@ export default function App() {
                 draggable={false}
                 onContextMenu={(e) => e.preventDefault()}
                 onDragStart={(e) => e.preventDefault()}
-                className="w-12 h-12 rounded-full object-cover border border-[#E4DFD5] bg-white shrink-0 select-none"
+                className="w-12 h-12 rounded-full object-contain bg-transparent shrink-0 select-none"
               />
               <div>
                 <span

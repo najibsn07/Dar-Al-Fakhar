@@ -62,10 +62,12 @@ export const DEFAULT_VERIFICATION_CONFIG: SiteVerificationConfig = {
   adsTxtDraft: '',
 };
 
-export const LEGACY_DEFAULT_LOGO_URL =
-  '/src/assets/images/dar_al_fakhar_logo_1795815171473.jpg';
+export const LEGACY_LOGO_URLS = new Set([
+  '/src/assets/images/dar_al_fakhar_logo_1795815171473.jpg',
+  '/assets/aistudio/golden_secretpottery_fbb7dcba.png',
+]);
 export const DEFAULT_LOGO_URL =
-  '/assets/aistudio/golden_secretpottery_fbb7dcba.png';
+  '/assets/aistudio/golden_secretpottery__1__09629dcd.png';
 
 export const STATIC_INDEX_HTML_META_TAGS: VerificationMetaTag[] = [
   {
@@ -588,7 +590,7 @@ export function extractPublicSiteTheme(config: Partial<SiteConfig>): PublicSiteT
     brandBold: typeof config.brandBold === 'boolean' ? config.brandBold : true,
     logoUrl: (() => {
       const cleaned = sanitizeString(config.logoUrl, 350_000, '').trim();
-      return !cleaned || cleaned === LEGACY_DEFAULT_LOGO_URL
+      return !cleaned || LEGACY_LOGO_URLS.has(cleaned)
         ? DEFAULT_LOGO_URL
         : cleaned;
     })(),

@@ -70,7 +70,7 @@ export function Header({
             draggable={false}
             onContextMenu={(e) => e.preventDefault()}
             onDragStart={(e) => e.preventDefault()}
-            className="w-10 h-10 rounded-full object-cover border border-[#E4DFD5] bg-white shrink-0 select-none"
+            className="w-10 h-10 rounded-full object-contain bg-transparent shrink-0 select-none"
           />
           <span
             className={`text-xl sm:text-2xl tracking-wide ${

@@ -1222,7 +1222,7 @@ export function EditorPanel({
                       <img
                         src={siteConfig.logoUrl}
                         alt={siteConfig.brandName}
-                        className="w-14 h-14 rounded-full object-cover border border-[#E4DFD5] bg-white shrink-0"
+                        className="w-14 h-14 rounded-full object-contain bg-transparent shrink-0"
                       />
                       <div className="flex-1 space-y-2">
                         <label className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-[#1A1917] bg-[#FAF8F4] border border-[#E4DFD5] hover:border-[#163B70] rounded-lg cursor-pointer">
