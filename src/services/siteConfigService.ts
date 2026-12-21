@@ -62,6 +62,17 @@ export const DEFAULT_VERIFICATION_CONFIG: SiteVerificationConfig = {
   adsTxtDraft: '',
 };
 
+export const STATIC_INDEX_HTML_META_TAGS: VerificationMetaTag[] = [
+  {
+    id: 'static-profiton-domain-verification',
+    label: 'ProfitOn',
+    attr: 'name',
+    key: 'profiton-domain-verification',
+    content: '49ec8b16d64f0683cc2e99dc5fe09723709baa7289ae1db4d7f111005d1d05e2',
+    enabled: true,
+  },
+];
+
 export interface PublicSiteTheme {
   brandName: string;
   brandColor: string;
@@ -707,14 +718,56 @@ export async function savePublicSiteConfig(
     } catch {
       existingKeys = 'read-failed';
     }
+    const s0 = verification.externalScripts?.[0];
+    const themeLimits: Record<string, number> = {
+      brandName: 120,
+      brandColor: 30,
+      primaryColor: 30,
+      accentColor: 30,
+      canvasColor: 30,
+      brandFont: 60,
+      logoUrl: 350000,
+      heroImageUrl: 350000,
+      workingHours: 160,
+      phoneDisplay: 60,
+      whatsappDigits: 40,
+      locationLine: 160,
+      heroKickerOverride: 200,
+      heroTitleOverride: 240,
+      heroSubtitleOverride: 600,
+      footerTaglineOverride: 240,
+      footerAddressOverride: 240,
+    };
+    const themeBad: string[] = [];
+    for (const [k, max] of Object.entries(themeLimits)) {
+      const v = (theme as unknown as Record<string, unknown>)[k];
+      if (typeof v !== 'string' || byteLen(v) > max) {
+        themeBad.push(`${k}:${typeof v}:${typeof v === 'string' ? byteLen(v) : -1}`);
+      }
+    }
+    if (typeof theme.brandBold !== 'boolean') {
+      themeBad.push(`brandBold:${typeof theme.brandBold}`);
+    }
     const diag = {
       existingKeys,
+      updatedByBytes: byteLen(payload.updatedBy),
       socialCount: socialLinks.length,
       social0Keys: socialLinks[0] ? Object.keys(socialLinks[0]) : [],
+      social0IdOk:
+        !socialLinks[0] ||
+        (byteLen(socialLinks[0].id) >= 1 && byteLen(socialLinks[0].id) <= 80),
+      social0PlatformOk:
+        !socialLinks[0] ||
+        (byteLen(socialLinks[0].platform) >= 1 &&
+          byteLen(socialLinks[0].platform) <= 30),
+      social0LabelBytes: socialLinks[0] ? byteLen(socialLinks[0].label) : 0,
       social0UrlBytes: socialLinks[0] ? byteLen(socialLinks[0].url) : 0,
-      logoBytes: byteLen(theme.logoUrl),
-      heroBytes: byteLen(theme.heroImageUrl),
-      brandFontLen: byteLen(theme.brandFont),
+      social0EnabledType: socialLinks[0] ? typeof socialLinks[0].enabled : 'none',
+      themeKeyCount: Object.keys(theme).length,
+      themeBad,
+      donationKeys: Object.keys(donation),
+      donationEnabledType: typeof donation.enabled,
+      donationCurrency: donation.currency,
       donationEmailOk:
         donation.paypalEmail === '' ||
         (byteLen(donation.paypalEmail) >= 5 &&
@@ -730,11 +783,34 @@ export async function savePublicSiteConfig(
         donation.presetAmounts.length <= 6 &&
         donation.presetAmounts[0] > 0 &&
         donation.presetAmounts[0] <= 100000,
+      verifyKeys: Object.keys(verification),
       verifyMetaCount: verification.metaTags.length,
       verifyMeta0KeyOk:
         verification.metaTags.length === 0 ||
         META_KEY_REGEX.test(verification.metaTags[0].key),
       verifyScriptCount: verification.externalScripts?.length ?? 0,
+      script0: s0
+        ? {
+            keys: Object.keys(s0),
+            idOk:
+              typeof s0.id === 'string' &&
+              byteLen(s0.id) >= 1 &&
+              byteLen(s0.id) <= 80 &&
+              /^[a-zA-Z0-9_-]+$/.test(s0.id),
+            labelBytes: typeof s0.label === 'string' ? byteLen(s0.label) : -1,
+            srcBytes: typeof s0.src === 'string' ? byteLen(s0.src) : -1,
+            srcHttps: typeof s0.src === 'string' && s0.src.startsWith('https://'),
+            srcHasNewline: typeof s0.src === 'string' && /[\r\n]/.test(s0.src),
+            asyncType: typeof s0.async,
+            deferType: typeof s0.defer,
+            crossOk:
+              typeof s0.crossOrigin === 'string' &&
+              VALID_CROSS_ORIGIN.has(s0.crossOrigin),
+            extraBytes:
+              typeof s0.extraAttrs === 'string' ? byteLen(s0.extraAttrs) : -1,
+            enabledType: typeof s0.enabled,
+          }
+        : null,
       verifyAdsenseOk: isValidAdsenseClientId(verification.adsenseClientId),
       verifyAdsTxtBytes: byteLen(verification.adsTxtDraft),
     };

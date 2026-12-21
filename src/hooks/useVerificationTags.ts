@@ -1,11 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   isValidAdsenseClientId,
   isValidScriptHttpsUrl,
   isValidVerificationMetaKey,
   parseSafeDataAttrs,
+  STATIC_INDEX_HTML_META_TAGS,
 } from '../services/siteConfigService';
-import { SiteVerificationConfig } from '../types/pottery';
+import { SiteVerificationConfig, VerificationMetaAttr } from '../types/pottery';
 
 const MANAGED_META_ATTR = 'data-managed-verification';
 const MANAGED_ADSENSE_ATTR = 'data-managed-adsense';
@@ -15,6 +16,9 @@ export function useVerificationTags(verification?: SiteVerificationConfig | null
   const tagsKey = JSON.stringify(verification?.metaTags ?? []);
   const scriptsKey = JSON.stringify(verification?.externalScripts ?? []);
   const adsenseClientId = verification?.adsenseClientId?.trim() ?? '';
+  const removedStaticRef = useRef<
+    Map<string, { attr: VerificationMetaAttr; key: string; content: string }>
+  >(new Map());
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -26,10 +30,40 @@ export function useVerificationTags(verification?: SiteVerificationConfig | null
       .forEach((node) => node.remove());
 
     const activeTags = (verification?.metaTags ?? []).slice(0, 20);
+    const disabledStaticKeys = new Set<string>();
+    const staticKeySet = new Set(
+      STATIC_INDEX_HTML_META_TAGS.map((t) => `${t.attr}:${t.key.toLowerCase()}`)
+    );
+
     for (const tag of activeTags) {
-      if (!tag.enabled) continue;
-      const attr = tag.attr === 'property' ? 'property' : 'name';
+      const attr: VerificationMetaAttr = tag.attr === 'property' ? 'property' : 'name';
       const key = tag.key.trim();
+      const mapKey = `${attr}:${key.toLowerCase()}`;
+      if (!tag.enabled) {
+        if (staticKeySet.has(mapKey)) {
+          disabledStaticKeys.add(mapKey);
+        }
+        continue;
+      }
+
+      // If this entry represents a static index.html tag and it is enabled,
+      // don't inject a duplicate when the static tag is already present (or restore it).
+      if (staticKeySet.has(mapKey)) {
+        const existingStatic = head.querySelector(
+          `meta[${attr}="${CSS.escape(key)}"]:not([${MANAGED_META_ATTR}])`
+        );
+        if (existingStatic) continue;
+        const cached = removedStaticRef.current.get(mapKey);
+        if (cached) {
+          const restored = document.createElement('meta');
+          restored.setAttribute(cached.attr, cached.key);
+          restored.setAttribute('content', cached.content);
+          head.prepend(restored);
+          removedStaticRef.current.delete(mapKey);
+          continue;
+        }
+      }
+
       const content = tag.content.replace(/[<>]/g, '').trim();
       if (!isValidVerificationMetaKey(key) || !content) continue;
 
@@ -38,6 +72,41 @@ export function useVerificationTags(verification?: SiteVerificationConfig | null
       meta.setAttribute('content', content);
       meta.setAttribute(MANAGED_META_ATTR, 'true');
       head.appendChild(meta);
+    }
+
+    // Remove static meta tags that the admin disabled/deleted in the panel.
+    for (const mapKey of disabledStaticKeys) {
+      const sep = mapKey.indexOf(':');
+      const attr = mapKey.slice(0, sep) as VerificationMetaAttr;
+      const keyLower = mapKey.slice(sep + 1);
+      const staticMatch = Array.from(
+        head.querySelectorAll(`meta[${attr}]:not([${MANAGED_META_ATTR}])`)
+      ).find((el) => (el.getAttribute(attr) || '').toLowerCase() === keyLower);
+      if (staticMatch) {
+        removedStaticRef.current.set(mapKey, {
+          attr,
+          key: staticMatch.getAttribute(attr) || keyLower,
+          content: staticMatch.getAttribute('content') || '',
+        });
+        staticMatch.remove();
+      }
+    }
+
+    // Restore any previously removed static meta tags that are no longer disabled.
+    for (const [mapKey, cached] of Array.from(removedStaticRef.current.entries())) {
+      if (disabledStaticKeys.has(mapKey)) continue;
+      const exists = Array.from(
+        head.querySelectorAll(`meta[${cached.attr}]:not([${MANAGED_META_ATTR}])`)
+      ).some(
+        (el) => (el.getAttribute(cached.attr) || '').toLowerCase() === cached.key.toLowerCase()
+      );
+      if (!exists) {
+        const restored = document.createElement('meta');
+        restored.setAttribute(cached.attr, cached.key);
+        restored.setAttribute('content', cached.content);
+        head.prepend(restored);
+      }
+      removedStaticRef.current.delete(mapKey);
     }
 
     return () => {

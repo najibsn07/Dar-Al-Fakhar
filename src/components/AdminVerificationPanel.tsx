@@ -2,7 +2,6 @@ import {
   AlertCircle,
   BadgeCheck,
   Check,
-  CheckCircle2,
   Code2,
   Copy,
   Eye,
@@ -21,6 +20,7 @@ import {
   parseExternalScriptTag,
   parseVerificationMetaTag,
   serializeSafeDataAttrs,
+  STATIC_INDEX_HTML_META_TAGS,
 } from '../services/siteConfigService';
 import {
   SiteVerificationConfig,
@@ -146,6 +146,28 @@ export function AdminVerificationPanel({
   };
 
   const handleToggleTag = (id: string) => {
+    const staticTag = STATIC_INDEX_HTML_META_TAGS.find((t) => t.id === id);
+    if (staticTag) {
+      const staticMapKey = `${staticTag.attr}:${staticTag.key.toLowerCase()}`;
+      const existing = verification.metaTags.find(
+        (t) => t.id === staticTag.id || `${t.attr}:${t.key.toLowerCase()}` === staticMapKey
+      );
+      if (existing) {
+        onChange({
+          ...verification,
+          metaTags: verification.metaTags.map((tag) =>
+            tag.id === existing.id ? { ...tag, enabled: !tag.enabled } : tag
+          ),
+        });
+      } else {
+        onChange({
+          ...verification,
+          metaTags: [...verification.metaTags, { ...staticTag, enabled: false }],
+        });
+      }
+      return;
+    }
+
     onChange({
       ...verification,
       metaTags: verification.metaTags.map((tag) =>
@@ -155,6 +177,28 @@ export function AdminVerificationPanel({
   };
 
   const handleDeleteTag = (id: string) => {
+    const staticTag = STATIC_INDEX_HTML_META_TAGS.find((t) => t.id === id);
+    if (staticTag) {
+      const staticMapKey = `${staticTag.attr}:${staticTag.key.toLowerCase()}`;
+      const existing = verification.metaTags.find(
+        (t) => t.id === staticTag.id || `${t.attr}:${t.key.toLowerCase()}` === staticMapKey
+      );
+      if (existing) {
+        onChange({
+          ...verification,
+          metaTags: verification.metaTags.map((tag) =>
+            tag.id === existing.id ? { ...tag, enabled: false } : tag
+          ),
+        });
+      } else {
+        onChange({
+          ...verification,
+          metaTags: [...verification.metaTags, { ...staticTag, enabled: false }],
+        });
+      }
+      return;
+    }
+
     onChange({
       ...verification,
       metaTags: verification.metaTags.filter((tag) => tag.id !== id),
@@ -257,7 +301,25 @@ export function AdminVerificationPanel({
     });
   };
 
-  const activeCount = verification.metaTags.filter((t) => t.enabled).length;
+  const staticOverrideIds = new Set<string>();
+  const staticEntries = STATIC_INDEX_HTML_META_TAGS.map((staticTag) => {
+    const staticMapKey = `${staticTag.attr}:${staticTag.key.toLowerCase()}`;
+    const override = verification.metaTags.find(
+      (t) => t.id === staticTag.id || `${t.attr}:${t.key.toLowerCase()}` === staticMapKey
+    );
+    if (override) staticOverrideIds.add(override.id);
+    return {
+      ...staticTag,
+      enabled: override ? override.enabled : true,
+      isStatic: true as const,
+    };
+  });
+  const dynamicEntries = verification.metaTags
+    .filter((t) => !staticOverrideIds.has(t.id))
+    .map((t) => ({ ...t, isStatic: false as const }));
+  const allDisplayedMetaTags = [...staticEntries, ...dynamicEntries];
+
+  const activeCount = allDisplayedMetaTags.filter((t) => t.enabled).length;
   const activeScriptsCount = externalScripts.filter((s) => s.enabled).length;
 
   return (
@@ -274,22 +336,15 @@ export function AdminVerificationPanel({
               Vérification de site & Publicités (Ads)
             </h3>
             <p className="text-xs text-[#5C5852] mt-0.5">
-              Ajoutez ou supprimez vous-même vos balises <code className="font-mono">&lt;meta&gt;</code> de vérification (Google, Pinterest, Meta, Bing) et votre ID éditeur Google AdSense.
+              Consultez, désactivez ou supprimez toutes vos balises <code className="font-mono">&lt;meta&gt;</code> et <code className="font-mono">&lt;script&gt;</code> (y compris ProfitOn), ainsi que votre ID Google AdSense.
             </p>
           </div>
-        </div>
-
-        <div className="p-3 rounded-lg bg-[#F1F8F5] border border-[#1D5C42]/30 text-[11px] text-[#1D5C42] flex items-start gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <p>
-            <strong>ProfitOn actif en statique :</strong> votre balise <code className="font-mono">profiton-domain-verification</code> est déjà intégrée directement dans le fichier <code className="font-mono">index.html</code> pour être détectée même sans JavaScript.
-          </p>
         </div>
 
         <div className="p-3 rounded-lg bg-[#FFF8EB] border border-[#C2841F]/35 text-[11px] text-[#6B4A10] flex items-start gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <p>
-            <strong>À savoir :</strong> les balises ajoutées ici sont injectées dynamiquement dans le <code className="font-mono">&lt;head&gt;</code> dès le chargement du site. Certaines vérifications de domaine exigent le HTML statique (<code className="font-mono">index.html</code> / <code className="font-mono">public/ads.txt</code>) ou un enregistrement DNS TXT.
+            <strong>À savoir :</strong> les balises ajoutées ici sont injectées dynamiquement dans le <code className="font-mono">&lt;head&gt;</code>. Les balises marquées <strong>Statique · index.html</strong> peuvent être désactivées/retirées du site en direct ci-dessous ; pour les effacer du HTML brut, demandez-le ici.
           </p>
         </div>
 
@@ -406,7 +461,7 @@ export function AdminVerificationPanel({
           </button>
         </div>
 
-        {/* Configured Meta Tags List */}
+        {/* Configured Meta Tags List (includes static index.html tags like ProfitOn) */}
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-[#1A1917]">
@@ -414,13 +469,13 @@ export function AdminVerificationPanel({
             </span>
           </div>
 
-          {verification.metaTags.length === 0 ? (
+          {allDisplayedMetaTags.length === 0 ? (
             <p className="text-xs text-[#5C5852] p-3.5 rounded-lg border border-dashed border-[#E4DFD5] bg-[#FAF8F4] text-center">
               Aucune balise de vérification ajoutée pour le moment.
             </p>
           ) : (
             <div className="space-y-2">
-              {verification.metaTags.map((tag) => {
+              {allDisplayedMetaTags.map((tag) => {
                 const snippet = formatMetaSnippet(tag);
                 return (
                   <div
@@ -428,19 +483,32 @@ export function AdminVerificationPanel({
                     className={`p-3 rounded-lg border space-y-1.5 ${
                       tag.enabled
                         ? 'bg-white border-[#E4DFD5]'
-                        : 'bg-[#FAF8F4] border-[#E4DFD5] opacity-70'
+                        : 'bg-[#FAF8F4] border-[#E4DFD5] opacity-75'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#1A1917] truncate">
-                        {tag.label}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                        <span className="text-xs font-semibold text-[#1A1917] truncate">
+                          {tag.label}
+                        </span>
+                        {tag.isStatic && (
+                          <span
+                            className={`text-[10px] font-medium px-1.5 py-0.5 rounded border whitespace-nowrap ${
+                              tag.enabled
+                                ? 'bg-[#F1F8F5] border-[#1D5C42]/30 text-[#1D5C42]'
+                                : 'bg-[#FFF4F2] border-[#B5482A]/30 text-[#B5482A]'
+                            }`}
+                          >
+                            {tag.enabled ? 'Statique · index.html' : 'Retirée en direct · index.html'}
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
                           onClick={() => handleToggleTag(tag.id)}
-                          aria-label={tag.enabled ? 'Désactiver' : 'Activer'}
-                          title={tag.enabled ? 'Désactiver' : 'Activer'}
+                          aria-label={tag.enabled ? 'Désactiver' : 'Réactiver'}
+                          title={tag.enabled ? 'Désactiver' : 'Réactiver'}
                           className="p-1.5 rounded-md border border-[#E4DFD5] bg-white text-[#5C5852] hover:text-[#1A1917]"
                         >
                           {tag.enabled ? (
@@ -473,8 +541,14 @@ export function AdminVerificationPanel({
                         <button
                           type="button"
                           onClick={() => handleDeleteTag(tag.id)}
-                          aria-label="Supprimer la balise"
-                          title="Supprimer la balise"
+                          aria-label={
+                            tag.isStatic ? 'Retirer la balise du site en direct' : 'Supprimer la balise'
+                          }
+                          title={
+                            tag.isStatic
+                              ? 'Retirer la balise du site en direct'
+                              : 'Supprimer la balise'
+                          }
                           className="p-1.5 rounded-md border border-[#E4DFD5] bg-white text-[#B5482A] hover:bg-[#FFF4F2]"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -487,6 +561,11 @@ export function AdminVerificationPanel({
                     >
                       {snippet}
                     </p>
+                    {tag.isStatic && !tag.enabled && (
+                      <p className="text-[11px] text-[#B5482A]">
+                        Désactivée pour les visiteurs en direct. Cliquez sur l’œil pour la réactiver, ou demandez sa suppression définitive d’<code className="font-mono">index.html</code> pour les robots sans JavaScript.
+                      </p>
+                    )}
                   </div>
                 );
               })}
@@ -697,9 +776,23 @@ export function AdminVerificationPanel({
 
         {/* Google AdSense Publisher ID */}
         <div className="p-3.5 rounded-xl bg-white border border-[#E4DFD5] space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#1A1917]">
-            <ShieldCheck className="w-4 h-4" style={{ color: primaryColor }} aria-hidden="true" />
-            <span>Google AdSense (optionnel)</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#1A1917]">
+              <ShieldCheck className="w-4 h-4" style={{ color: primaryColor }} aria-hidden="true" />
+              <span>Google AdSense (optionnel)</span>
+            </div>
+            {verification.adsenseClientId.trim() !== '' && (
+              <button
+                type="button"
+                onClick={() => onChange({ ...verification, adsenseClientId: '' })}
+                aria-label="Supprimer AdSense"
+                title="Supprimer AdSense"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-[#E4DFD5] bg-white text-[#B5482A] hover:bg-[#FFF4F2]"
+              >
+                <Trash2 className="w-3 h-3" aria-hidden="true" />
+                <span>Supprimer</span>
+              </button>
+            )}
           </div>
           <div>
             <label className="block text-[11px] font-medium text-[#1A1917] mb-1">

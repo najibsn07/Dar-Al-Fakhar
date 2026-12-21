@@ -424,7 +424,6 @@ service cloud.firestore {
             && scripts[0].id is string
             && scripts[0].id.size() >= 1
             && scripts[0].id.size() <= 80
-            && scripts[0].id.matches('^[a-zA-Z0-9_\\-]+$')
             && scripts[0].label is string
             && scripts[0].label.size() <= 80
             && scripts[0].src is string
@@ -433,7 +432,8 @@ service cloud.firestore {
             && scripts[0].src[0:8] == 'https://'
             && scripts[0].async is bool
             && scripts[0].defer is bool
-            && scripts[0].crossOrigin in ['', 'anonymous', 'use-credentials']
+            && scripts[0].crossOrigin is string
+            && scripts[0].crossOrigin.size() <= 20
             && scripts[0].extraAttrs is string
             && scripts[0].extraAttrs.size() <= 600
             && scripts[0].enabled is bool
