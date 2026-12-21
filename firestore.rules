@@ -309,26 +309,7 @@ service cloud.firestore {
     // Validation Blueprint: SiteTheme (optional public storefront appearance & branding)
     function isValidSiteTheme(theme) {
       return theme is map
-        && theme.keys().hasAll([
-          'brandName',
-          'brandColor',
-          'primaryColor',
-          'accentColor',
-          'canvasColor',
-          'brandFont',
-          'brandBold',
-          'logoUrl',
-          'heroImageUrl',
-          'workingHours',
-          'phoneDisplay',
-          'whatsappDigits',
-          'locationLine',
-          'heroKickerOverride',
-          'heroTitleOverride',
-          'heroSubtitleOverride',
-          'footerTaglineOverride',
-          'footerAddressOverride'
-        ])
+        && theme.keys().size() == 18
         && theme.keys().hasOnly([
           'brandName',
           'brandColor',
@@ -372,15 +353,7 @@ service cloud.firestore {
     // Validation Blueprint: SiteDonation (optional PayPal donation settings)
     function isValidSiteDonation(donation) {
       return donation is map
-        && donation.keys().hasAll([
-          'enabled',
-          'paypalEmail',
-          'paypalLink',
-          'currency',
-          'titleOverride',
-          'subtitleOverride',
-          'presetAmounts'
-        ])
+        && donation.keys().size() == 7
         && donation.keys().hasOnly([
           'enabled',
           'paypalEmail',
@@ -412,33 +385,38 @@ service cloud.firestore {
         && donation.presetAmounts[0] <= 100000;
     }
 
+    function isValidExternalScriptItem(s) {
+      return s is map
+        && s.keys().size() == 8
+        && s.keys().hasOnly(['id', 'label', 'src', 'async', 'defer', 'crossOrigin', 'extraAttrs', 'enabled'])
+        && s.id is string && s.id.size() >= 1 && s.id.size() <= 80
+        && s.label is string && s.label.size() <= 80
+        && s.src is string && s.src.size() > 8 && s.src.size() <= 500
+        && s.src[0:8] == 'https://'
+        && s.async is bool
+        && s.defer is bool
+        && s.crossOrigin is string && s.crossOrigin.size() <= 20
+        && s.extraAttrs is string && s.extraAttrs.size() <= 600
+        && s.enabled is bool;
+    }
+
     function isValidExternalScripts(scripts) {
       return scripts is list
         && scripts.size() <= 10
-        && (
-          scripts.size() == 0
-          || (
-            scripts[0] is map
-            && scripts[0].keys().hasAll(['id', 'label', 'src', 'async', 'defer', 'crossOrigin', 'extraAttrs', 'enabled'])
-            && scripts[0].keys().hasOnly(['id', 'label', 'src', 'async', 'defer', 'crossOrigin', 'extraAttrs', 'enabled'])
-            && scripts[0].id is string
-            && scripts[0].id.size() >= 1
-            && scripts[0].id.size() <= 80
-            && scripts[0].label is string
-            && scripts[0].label.size() <= 80
-            && scripts[0].src is string
-            && scripts[0].src.size() > 8
-            && scripts[0].src.size() <= 500
-            && scripts[0].src[0:8] == 'https://'
-            && scripts[0].async is bool
-            && scripts[0].defer is bool
-            && scripts[0].crossOrigin is string
-            && scripts[0].crossOrigin.size() <= 20
-            && scripts[0].extraAttrs is string
-            && scripts[0].extraAttrs.size() <= 600
-            && scripts[0].enabled is bool
-          )
-        );
+        && (scripts.size() == 0 || isValidExternalScriptItem(scripts[0]));
+    }
+
+    function isValidMetaTagItem(m) {
+      return m is map
+        && m.keys().size() == 6
+        && m.keys().hasOnly(['id', 'label', 'attr', 'key', 'content', 'enabled'])
+        && m.id is string && m.id.size() >= 1 && m.id.size() <= 80
+        && m.label is string && m.label.size() <= 80
+        && (m.attr == 'name' || m.attr == 'property')
+        && m.key is string && m.key.size() >= 1 && m.key.size() <= 100
+        && m.key.matches('^[a-zA-Z0-9_.:\\-]+$')
+        && m.content is string && m.content.size() <= 400
+        && m.enabled is bool;
     }
 
     // Validation Blueprint: SiteVerification (optional ad network & search engine verification tags)
@@ -448,27 +426,7 @@ service cloud.firestore {
         && verification.keys().hasOnly(['metaTags', 'externalScripts', 'adsenseClientId', 'adsTxtDraft'])
         && verification.metaTags is list
         && verification.metaTags.size() <= 20
-        && (
-          verification.metaTags.size() == 0
-          || (
-            verification.metaTags[0] is map
-            && verification.metaTags[0].keys().hasAll(['id', 'label', 'attr', 'key', 'content', 'enabled'])
-            && verification.metaTags[0].keys().hasOnly(['id', 'label', 'attr', 'key', 'content', 'enabled'])
-            && verification.metaTags[0].id is string
-            && verification.metaTags[0].id.size() >= 1
-            && verification.metaTags[0].id.size() <= 80
-            && verification.metaTags[0].label is string
-            && verification.metaTags[0].label.size() <= 80
-            && verification.metaTags[0].attr in ['name', 'property']
-            && verification.metaTags[0].key is string
-            && verification.metaTags[0].key.size() >= 1
-            && verification.metaTags[0].key.size() <= 100
-            && verification.metaTags[0].key.matches('^[a-zA-Z0-9_.:-]+$')
-            && verification.metaTags[0].content is string
-            && verification.metaTags[0].content.size() <= 400
-            && verification.metaTags[0].enabled is bool
-          )
-        )
+        && (verification.metaTags.size() == 0 || isValidMetaTagItem(verification.metaTags[0]))
         && (!('externalScripts' in verification) || isValidExternalScripts(verification.externalScripts))
         && verification.adsenseClientId is string
         && verification.adsenseClientId.size() <= 40
@@ -480,30 +438,47 @@ service cloud.firestore {
         && verification.adsTxtDraft.size() <= 4000;
     }
 
-    // Validation Blueprint: SiteConfig (public storefront social links + theme + donation + verification)
-    function isValidSiteConfig(data) {
+    function isValidSocialLinkItem(item) {
+      return item is map
+        && item.keys().size() == 5
+        && item.keys().hasOnly(['id', 'platform', 'label', 'url', 'enabled'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 80
+        && item.platform is string && item.platform.size() >= 1 && item.platform.size() <= 30
+        && item.label is string && item.label.size() <= 80
+        && item.url is string && item.url.size() <= 300
+        && item.enabled is bool;
+    }
+
+    function isValidSocialLinks(links) {
+      return links is list
+        && links.size() <= 20
+        && (links.size() == 0 || isValidSocialLinkItem(links[0]));
+    }
+
+    function isValidSiteConfigEnvelope(data) {
       return data.keys().hasAll(['socialLinks', 'updatedAt', 'updatedBy'])
         && data.keys().hasOnly(['socialLinks', 'theme', 'donation', 'verification', 'updatedAt', 'updatedBy'])
-        && data.socialLinks is list
-        && data.socialLinks.size() <= 20
-        && (
-          data.socialLinks.size() == 0
-          || (
-            data.socialLinks[0] is map
-            && data.socialLinks[0].keys().hasAll(['id', 'platform', 'label', 'url', 'enabled'])
-            && data.socialLinks[0].keys().hasOnly(['id', 'platform', 'label', 'url', 'enabled'])
-            && data.socialLinks[0].id is string && data.socialLinks[0].id.size() >= 1 && data.socialLinks[0].id.size() <= 80
-            && data.socialLinks[0].platform is string && data.socialLinks[0].platform.size() >= 1 && data.socialLinks[0].platform.size() <= 30
-            && data.socialLinks[0].label is string && data.socialLinks[0].label.size() <= 80
-            && data.socialLinks[0].url is string && data.socialLinks[0].url.size() <= 300
-            && data.socialLinks[0].enabled is bool
-          )
-        )
-        && (!('theme' in data) || isValidSiteTheme(data.theme))
-        && (!('donation' in data) || isValidSiteDonation(data.donation))
-        && (!('verification' in data) || isValidSiteVerification(data.verification))
         && data.updatedAt is timestamp
         && data.updatedBy is string && data.updatedBy.size() <= 160;
+    }
+
+    // Validation Blueprint: SiteConfig (public storefront social links + theme + donation + verification)
+    function isValidSiteConfig(data) {
+      return isValidSiteConfigEnvelope(data)
+        && isValidSocialLinks(data.socialLinks)
+        && (!('theme' in data) || isValidSiteTheme(data.theme))
+        && (!('donation' in data) || isValidSiteDonation(data.donation))
+        && (!('verification' in data) || isValidSiteVerification(data.verification));
+    }
+
+    function isValidSiteConfigUpdate(nextData, prevData) {
+      let changed = nextData.diff(prevData).affectedKeys();
+      return isValidSiteConfigEnvelope(nextData)
+        && changed.hasOnly(['socialLinks', 'theme', 'donation', 'verification', 'updatedAt', 'updatedBy'])
+        && (!changed.hasAny(['socialLinks']) || isValidSocialLinks(nextData.socialLinks))
+        && (!changed.hasAny(['theme']) || isValidSiteTheme(nextData.theme))
+        && (!changed.hasAny(['donation']) || isValidSiteDonation(nextData.donation))
+        && (!changed.hasAny(['verification']) || isValidSiteVerification(nextData.verification));
     }
 
     // Validation Blueprint: NewsletterSubscriber
@@ -651,15 +626,7 @@ service cloud.firestore {
       allow update: if isValidId(configId)
         && configId == 'public'
         && isAdmin()
-        && isValidSiteConfig(incoming())
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'socialLinks',
-          'theme',
-          'donation',
-          'verification',
-          'updatedAt',
-          'updatedBy'
-        ])
+        && isValidSiteConfigUpdate(incoming(), existing())
         && incoming().updatedAt == request.time;
       allow delete: if false;
     }

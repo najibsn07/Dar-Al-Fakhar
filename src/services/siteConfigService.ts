@@ -712,13 +712,40 @@ export async function savePublicSiteConfig(
     const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
     const byteLen = (s: string) => (encoder ? encoder.encode(s).length : s.length);
     let existingKeys: string[] | string = 'unavailable';
+    let diffKeys: string[] | string = 'unavailable';
     try {
       const snap = await getDoc(ref);
-      existingKeys = snap.exists() ? Object.keys(snap.data()) : 'not-found';
+      if (snap.exists()) {
+        const existingData = snap.data() as Record<string, unknown>;
+        existingKeys = Object.keys(existingData);
+        const norm = (v: unknown): string => {
+          if (v === null || typeof v !== 'object') return JSON.stringify(v);
+          if (Array.isArray(v)) return `[${v.map(norm).join(',')}]`;
+          const rec = v as Record<string, unknown>;
+          return `{${Object.keys(rec)
+            .sort()
+            .map((k) => `${JSON.stringify(k)}:${norm(rec[k])}`)
+            .join(',')}}`;
+        };
+        const changed: string[] = ['updatedAt'];
+        for (const k of ['socialLinks', 'theme', 'donation', 'verification', 'updatedBy']) {
+          const nextVal = (payload as Record<string, unknown>)[k];
+          if (norm(nextVal) !== norm(existingData[k])) changed.push(k);
+        }
+        diffKeys = changed;
+      } else {
+        existingKeys = 'not-found';
+        diffKeys = 'create';
+      }
     } catch {
       existingKeys = 'read-failed';
     }
+    const m0 = verification.metaTags[0];
     const s0 = verification.externalScripts?.[0];
+    const errorCode =
+      error && typeof error === 'object' && 'code' in error
+        ? String((error as { code: unknown }).code)
+        : 'unknown';
     const themeLimits: Record<string, number> = {
       brandName: 120,
       brandColor: 30,
@@ -749,7 +776,9 @@ export async function savePublicSiteConfig(
       themeBad.push(`brandBold:${typeof theme.brandBold}`);
     }
     const diag = {
+      errorCode,
       existingKeys,
+      diffKeys,
       updatedByBytes: byteLen(payload.updatedBy),
       socialCount: socialLinks.length,
       social0Keys: socialLinks[0] ? Object.keys(socialLinks[0]) : [],
@@ -785,9 +814,18 @@ export async function savePublicSiteConfig(
         donation.presetAmounts[0] <= 100000,
       verifyKeys: Object.keys(verification),
       verifyMetaCount: verification.metaTags.length,
-      verifyMeta0KeyOk:
-        verification.metaTags.length === 0 ||
-        META_KEY_REGEX.test(verification.metaTags[0].key),
+      meta0: m0
+        ? {
+            keys: Object.keys(m0),
+            idBytes: typeof m0.id === 'string' ? byteLen(m0.id) : -1,
+            labelBytes: typeof m0.label === 'string' ? byteLen(m0.label) : -1,
+            attr: m0.attr,
+            keyBytes: typeof m0.key === 'string' ? byteLen(m0.key) : -1,
+            keyOk: typeof m0.key === 'string' && META_KEY_REGEX.test(m0.key),
+            contentBytes: typeof m0.content === 'string' ? byteLen(m0.content) : -1,
+            enabledType: typeof m0.enabled,
+          }
+        : null,
       verifyScriptCount: verification.externalScripts?.length ?? 0,
       script0: s0
         ? {
