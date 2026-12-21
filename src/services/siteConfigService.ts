@@ -62,6 +62,11 @@ export const DEFAULT_VERIFICATION_CONFIG: SiteVerificationConfig = {
   adsTxtDraft: '',
 };
 
+export const LEGACY_DEFAULT_LOGO_URL =
+  '/src/assets/images/dar_al_fakhar_logo_1795815171473.jpg';
+export const DEFAULT_LOGO_URL =
+  '/assets/aistudio/golden_secretpottery_fbb7dcba.png';
+
 export const STATIC_INDEX_HTML_META_TAGS: VerificationMetaTag[] = [
   {
     id: 'static-profiton-domain-verification',
@@ -581,7 +586,12 @@ export function extractPublicSiteTheme(config: Partial<SiteConfig>): PublicSiteT
     canvasColor: sanitizeColor(config.canvasColor, '#FAF8F4'),
     brandFont: sanitizeBrandFont(config.brandFont),
     brandBold: typeof config.brandBold === 'boolean' ? config.brandBold : true,
-    logoUrl: sanitizeString(config.logoUrl, 350_000, ''),
+    logoUrl: (() => {
+      const cleaned = sanitizeString(config.logoUrl, 350_000, '').trim();
+      return !cleaned || cleaned === LEGACY_DEFAULT_LOGO_URL
+        ? DEFAULT_LOGO_URL
+        : cleaned;
+    })(),
     heroImageUrl: sanitizeString(config.heroImageUrl, 350_000, ''),
     workingHours: sanitizeString(config.workingHours, 160, ''),
     phoneDisplay: sanitizeString(config.phoneDisplay, 60, ''),

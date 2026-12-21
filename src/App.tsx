@@ -27,7 +27,9 @@ import {
 import { subscribePublishedProducts } from './services/productsService';
 import {
   DEFAULT_DONATION_CONFIG,
+  DEFAULT_LOGO_URL,
   DEFAULT_VERIFICATION_CONFIG,
+  LEGACY_DEFAULT_LOGO_URL,
   PublicSiteTheme,
   subscribePublicSiteConfig,
 } from './services/siteConfigService';
@@ -53,8 +55,6 @@ const STORAGE_LANG_KEY = 'dar_al_fakhar_lang';
 const STORAGE_CART_KEY = 'dar_al_fakhar_cart';
 const STORAGE_CONFIG_KEY = 'dar_al_fakhar_site_config_v3';
 const STORAGE_NEWSLETTER_KEY = 'dar_al_fakhar_newsletter_v1';
-
-const DEFAULT_LOGO_URL = '/src/assets/images/dar_al_fakhar_logo_1795815171473.jpg';
 
 const DEFAULT_SITE_CONFIG: SiteConfig = {
   brandName: 'Dar Al-Fakhar',
@@ -126,6 +126,10 @@ function getInitialSiteConfig(): SiteConfig {
       return {
         ...DEFAULT_SITE_CONFIG,
         ...parsed,
+        logoUrl:
+          !parsed.logoUrl || parsed.logoUrl.trim() === LEGACY_DEFAULT_LOGO_URL
+            ? DEFAULT_LOGO_URL
+            : parsed.logoUrl,
         primaryColor: parsed.primaryColor || DEFAULT_SITE_CONFIG.primaryColor,
         accentColor: parsed.accentColor || DEFAULT_SITE_CONFIG.accentColor,
         canvasColor: parsed.canvasColor || DEFAULT_SITE_CONFIG.canvasColor,
@@ -728,7 +732,7 @@ export default function App() {
                 draggable={false}
                 onContextMenu={(e) => e.preventDefault()}
                 onDragStart={(e) => e.preventDefault()}
-                className="w-11 h-11 rounded-lg object-cover border border-[#E4DFD5] bg-white shrink-0 select-none"
+                className="w-12 h-12 rounded-full object-cover border border-[#E4DFD5] bg-white shrink-0 select-none"
               />
               <div>
                 <span
